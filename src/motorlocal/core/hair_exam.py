@@ -141,7 +141,7 @@ def exam_from_references(
             "No voy a adivinar sus características.",
         ]
         lines.extend(f"• {field}: {unknown}" for field in fields)
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     # La ficha más cercana es la única fuente de valores. Las demás solo sirven
     # para detectar contradicciones entre referencias casi igual de próximas;
@@ -179,7 +179,7 @@ def exam_from_references(
         "Los campos no identificados se dejan sin completar deliberadamente. "
         "No se han combinado características de fichas distintas.",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def run_local_hair_exam(selected_image: str | Path, references: list[dict]) -> str:
