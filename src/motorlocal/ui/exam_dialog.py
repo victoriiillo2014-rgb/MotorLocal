@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtCore import QThread, Signal, Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit
@@ -14,14 +12,15 @@ class ExamWorker(QThread):
     result_ready = Signal(str)
     error_ready = Signal(str)
 
-    def __init__(self, image_path: str, references: list[dict], parent=None):
+    def __init__(self, analysis_path: str, references: list[dict], parent=None, display_path=None):
         super().__init__(parent)
-        self.image_path = image_path
+        self.analysis_path = analysis_path
+        self.display_path = display_path or analysis_path
         self.references = references
 
     def run(self):
         try:
-            self.result_ready.emit(run_local_hair_exam(self.image_path, self.references))
+            self.result_ready.emit(run_local_hair_exam(self.analysis_path, self.references))
         except LocalExamError as exc:
             self.error_ready.emit(str(exc))
         except Exception as exc:
@@ -38,7 +37,7 @@ class ExamResultDialog(QDialog):
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
         layout.addWidget(QLabel(
-            "Estimación local basada en fotografías y características clasificadas en tu biblioteca."
+            "Resultado conservador basado exclusivamente en recortes de cabello clasificados."
         ))
 
         image_label = QLabel()
