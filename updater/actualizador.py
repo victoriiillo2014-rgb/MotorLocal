@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 APP_NAME = "MotorLocal.exe"
+UPDATER_BUILD = "__BUILD_COMMIT__"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
 SKIP_SEARCH = {".git", "cambiador", "datos", "bibliotecavisual", "copiasseguridad", "__pycache__"}
@@ -44,6 +45,14 @@ def validate_manifest(manifest):
         raise RuntimeError("SHA-256 del paquete ZIP no válido.")
     if not isinstance(size, int) or size <= 0:
         raise RuntimeError("Tamaño del paquete ZIP no válido.")
+    updater = manifest.get("updater")
+    if not isinstance(updater, dict) or not isinstance(updater.get("url"), str) or not updater["url"].startswith("https://"):
+        raise RuntimeError("El manifiesto no contiene una URL HTTPS válida para el actualizador.")
+    updater_sha, updater_size, updater_commit = updater.get("sha256"), updater.get("size"), updater.get("commit")
+    if not isinstance(updater_sha, str) or len(updater_sha) != 64 or any(c not in "0123456789abcdef" for c in updater_sha.lower()):
+        raise RuntimeError("SHA-256 del actualizador no válido.")
+    if not isinstance(updater_size, int) or updater_size <= 0 or not isinstance(updater_commit, str) or not updater_commit:
+        raise RuntimeError("Metadatos del actualizador no válidos.")
     files = {}
     for item in manifest["files"]:
         rel = safe_path(item.get("path"))
@@ -59,6 +68,27 @@ def validate_manifest(manifest):
     if not files:
         raise RuntimeError("El manifiesto no contiene archivos.")
     return package, files
+
+
+def preserve_latest_zip(zip_path, state_dir, manifest):
+    """Keep the most recently verified distribution ZIP as a recoverable backup."""
+    backup_dir = Path(state_dir) / "CopiasZIP"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    destination = backup_dir / "MotorLocal-Windows-ultimo.zip"
+    temporary = backup_dir / "MotorLocal-Windows-ultimo.zip.tmp"
+    shutil.copy2(zip_path, temporary)
+    os.replace(temporary, destination)
+    metadata = {
+        "commit": manifest.get("commit"),
+        "version": manifest.get("version"),
+        "sha256": manifest["package"]["sha256"],
+        "size": manifest["package"]["size"],
+        "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    metadata_tmp = backup_dir / "informacion.json.tmp"
+    metadata_tmp.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(metadata_tmp, backup_dir / "informacion.json")
+    return destination
 
 
 def download_verified(url, destination, expected_sha, expected_size, name):
@@ -153,14 +183,14 @@ def find_motor_executable(root):
 
 
 class Updater:
-    def __init__(self, root):
+    def __init__(self, root, resume_root=None):
         self.root = root
         root.title("Actualizador de MotorLocal")
         root.geometry("720x420")
         root.minsize(520, 360)
         root.resizable(True, True)
         config = self.load_config()
-        self.root_folder = tk.StringVar(value=config.get("root_folder", ""))
+        self.root_folder = tk.StringVar(value=str(resume_root) if resume_root else config.get("root_folder", ""))
         self.exe = tk.StringVar(value=config.get("exe_path", ""))
         ttk.Label(root, text="MotorLocal · Actualizador", font=("Segoe UI", 17, "bold")).pack(anchor="w", padx=22, pady=(20, 3))
         ttk.Label(root, text="Paquete completo verificado antes de instalar. Tus datos permanecen intactos.", wraplength=670).pack(anchor="w", padx=22, pady=(0, 16))
@@ -184,6 +214,16 @@ class Updater:
         x = (root.winfo_screenwidth() - root.winfo_width()) // 2
         y = (root.winfo_screenheight() - root.winfo_height()) // 2
         root.geometry(f"+{max(0,x)}+{max(0,y)}")
+        if resume_root:
+            try:
+                found = find_motor_executable(resume_root)
+                if found:
+                    self.exe.set(str(found))
+                    self.save_selection(found)
+                    self.status.set("Actualizador renovado. Continuando con la actualización…")
+                    self.root.after(700, lambda: self.start(auto=True))
+            except Exception as exc:
+                self.root.after(700, lambda error=str(exc): messagebox.showerror("No se pudo continuar", error))
 
     def load_config(self):
         try:
@@ -209,7 +249,7 @@ class Updater:
             messagebox.showwarning("MotorLocal no encontrado", "Selecciona la carpeta principal que contiene MotorLocal."); return
         self.exe.set(str(found)); self.save_selection(found); self.status.set("MotorLocal localizado correctamente.")
 
-    def start(self):
+    def start(self, auto=False):
         folder = Path(self.root_folder.get()).expanduser()
         if not folder.is_dir():
             messagebox.showwarning("Carpeta necesaria", "Selecciona primero la carpeta raíz."); return
@@ -220,10 +260,31 @@ class Updater:
         if found is None:
             messagebox.showwarning("MotorLocal no encontrado", "No aparece MotorLocal.exe en la carpeta seleccionada."); return
         self.exe.set(str(found)); self.save_selection(found)
-        if not messagebox.askyesno("Actualizar MotorLocal", f"Instalación localizada:\n{found}\n\nSe descargará el ZIP completo, se verificará su huella y cada archivo antes de instalarlo. Se hará copia de seguridad y se restaurará si falla la sustitución.\n\n¿Continuar?"):
+        if not auto and not messagebox.askyesno("Actualizar MotorLocal", f"Instalación localizada:\n{found}\n\nSe descargará el ZIP completo, se verificará su huella y cada archivo antes de instalarlo. Se conservará una copia del último ZIP y se hará copia de seguridad de los archivos sustituidos.\n\n¿Continuar?"):
             return
         self.button.configure(state="disabled")
         threading.Thread(target=self.update, daemon=True).start()
+
+    def ensure_latest_updater(self, manifest, target, stage_root):
+        """Download and hand off to the updater published with this release."""
+        if not getattr(sys, "frozen", False):
+            return False
+        info = manifest["updater"]
+        if info["commit"] == UPDATER_BUILD:
+            return False
+        updater_dir = Path(target) / "Actualizador"
+        updater_dir.mkdir(parents=True, exist_ok=True)
+        new_exe = updater_dir / f"MotorLocal-Actualizador-{info['commit'][:12]}.exe"
+        if not new_exe.is_file() or new_exe.stat().st_size != info["size"] or digest(new_exe) != info["sha256"].lower():
+            self.ui(8, "Descargando la nueva versión del actualizador…")
+            download_verified(info["url"], new_exe, info["sha256"].lower(), info["size"], "nuevo actualizador")
+        self.ui(12, "Actualizador renovado. Abriendo la nueva versión…")
+        subprocess.Popen(
+            [str(new_exe), "--resume-update", "--root", str(self.root_folder.get())],
+            cwd=str(updater_dir), close_fds=True,
+        )
+        self.root.after(0, self.root.destroy)
+        return True
 
     def ui(self, percent, status):
         def apply():
@@ -244,12 +305,16 @@ class Updater:
             with urllib.request.urlopen(req, timeout=40) as response:
                 manifest = json.loads(response.read().decode("utf-8-sig"))
             package, files = validate_manifest(manifest)
+            if self.ensure_latest_updater(manifest, target, stage_root):
+                return
             zip_path = stage_root / "MotorLocal-Windows.zip"
             self.ui(10, "Descargando paquete ZIP completo…")
             download_verified(package["url"], zip_path, package["sha256"].lower(), package["size"], "paquete ZIP")
             stage = stage_root / "contenido"; stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
+            state_dir.mkdir(parents=True, exist_ok=True)
+            zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
             try:
                 previous = json.loads(installed_manifest.read_text(encoding="utf-8")).get("files", {})
@@ -263,7 +328,7 @@ class Updater:
                         removed.append((name, local))
             if not changed and not removed:
                 self.ui(100, "MotorLocal ya está actualizado.")
-                self.root.after(0, lambda: messagebox.showinfo("MotorLocal actualizado", "No hay archivos nuevos ni modificados."))
+                self.root.after(0, lambda: messagebox.showinfo("MotorLocal actualizado", f"No hay archivos nuevos ni modificados.\n\nÚltimo ZIP verificado guardado en:\n{zip_backup}"))
                 return
             state_dir.mkdir(parents=True, exist_ok=True); backup.mkdir(parents=True, exist_ok=True)
             for name in changed:
@@ -293,7 +358,7 @@ class Updater:
             temp_manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
             os.replace(temp_manifest, installed_manifest)
             self.ui(100, "Actualización completada correctamente.")
-            msg = f"Archivos instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nCopia de seguridad:\n{backup}\n\nTus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
+            msg = f"Archivos instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nZIP completo guardado:\n{zip_backup}\n\nCopia de seguridad de archivos sustituidos:\n{backup}\n\nTus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
             self.root.after(0, lambda: messagebox.showinfo("Actualización terminada", msg))
         except Exception as exc:
             for local in reversed(applied):
@@ -319,6 +384,13 @@ class Updater:
 
 
 if __name__ == "__main__":
+    resume_root = None
+    if "--resume-update" in sys.argv:
+        try:
+            resume_index = sys.argv.index("--root")
+            resume_root = sys.argv[resume_index + 1]
+        except (ValueError, IndexError):
+            raise SystemExit("Falta la carpeta raíz para continuar la actualización.")
     root = tk.Tk()
-    Updater(root)
+    Updater(root, resume_root=resume_root)
     root.mainloop()
