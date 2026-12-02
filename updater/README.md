@@ -18,3 +18,12 @@ El actualizador sigue el mismo flujo de seguridad que el actualizador de Cambiad
 - El Cambiador, fotografías, referencias y bases de datos de usuario quedan fuera del paquete.
 
 GitHub Actions comprueba sintaxis, pruebas y compilación. Antes de dar la actualización por probada en un equipo real, hay que realizar allí una instalación/actualización y comprobar la conservación de datos.
+
+
+## Copia del ZIP y renovación del actualizador
+
+- Tras verificar el paquete, se conserva el último ZIP descargado en `Datos/Actualizador/CopiasZIP/MotorLocal-Windows-ultimo.zip`, junto con `informacion.json` (versión, commit, SHA-256, tamaño y fecha).
+- Se conserva un único ZIP: la copia anterior se sustituye cuando se descarga y verifica otro paquete nuevo.
+- El manifiesto publica también la URL, el tamaño, el SHA-256 y el commit del actualizador independiente.
+- Si el ejecutable detecta que hay una versión más reciente del actualizador, la descarga, verifica y abre esa versión para continuar automáticamente con la instalación de MotorLocal.
+- La primera versión que incorpora esta función debe instalarse una vez manualmente; los ejecutables anteriores no pueden adquirir retroactivamente código de autoactualización.

@@ -46,6 +46,13 @@ jobs:
         run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
         run: python -m pytest -q
+      - name: Marcar versión del actualizador
+        shell: pwsh
+        run: |
+          $path = "updater\actualizador.py"
+          $source = Get-Content $path -Raw
+          $source = $source.Replace('__BUILD_COMMIT__', '${{ github.sha }}')
+          Set-Content $path $source -Encoding utf8
       - name: Crear actualizador independiente
         run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name MotorLocal-Actualizador updater/actualizador.py
       - name: Crear aplicación Windows
@@ -91,6 +98,8 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          $updater = Get-Item "dist\MotorLocal-Actualizador.exe"
+          $updaterHash = (Get-FileHash $updater.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -99,6 +108,12 @@ jobs:
               url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
               sha256 = $zipHash
               size = [int64]$zip.Length
+            }
+            updater = @{
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
+              sha256 = $updaterHash
+              size = [int64]$updater.Length
+              commit = "${{ github.sha }}"
             }
             files = $files
           }

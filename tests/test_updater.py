@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from updater.actualizador import REPO, extract_verified_package, find_motor_executable, safe_path, validate_manifest
+from updater.actualizador import REPO, extract_verified_package, find_motor_executable, preserve_latest_zip, safe_path, validate_manifest
 
 
 def sha(data):
@@ -58,6 +58,7 @@ def manifest(files):
     return {
         "repository": REPO, "commit": "abc123", "version": "abc123",
         "package": {"url": "https://example.test/MotorLocal.zip", "sha256": "a" * 64, "size": 123},
+        "updater": {"url": "https://example.test/MotorLocal-Actualizador.exe", "sha256": "c" * 64, "size": 456, "commit": "abc123"},
         "files": files,
     }
 
@@ -117,3 +118,18 @@ def test_extract_verified_package_rejects_unlisted_file(tmp_path):
     files = {"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5)}
     with pytest.raises(RuntimeError, match="no coincide"):
         extract_verified_package(archive_path, tmp_path / "stage", files)
+
+
+def test_preserve_latest_zip_keeps_verified_package_and_metadata(tmp_path):
+    archive = tmp_path / "download.zip"
+    archive.write_bytes(b"verified zip content")
+    manifest_data = {
+        "commit": "commit123", "version": "1.2.3",
+        "package": {"sha256": sha(b"verified zip content"), "size": len(b"verified zip content")},
+    }
+    saved = preserve_latest_zip(archive, tmp_path / "Datos" / "Actualizador", manifest_data)
+    assert saved.name == "MotorLocal-Windows-ultimo.zip"
+    assert saved.read_bytes() == archive.read_bytes()
+    metadata = (saved.parent / "informacion.json").read_text(encoding="utf-8")
+    assert "commit123" in metadata
+    assert manifest_data["package"]["sha256"] in metadata
