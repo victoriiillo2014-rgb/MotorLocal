@@ -438,8 +438,10 @@ class MainWindow(QMainWindow):
 
     def show_vision_exam_result(self, result):
         if self.exam_worker is not None:
+            # La pantalla de resultados muestra el mismo recorte de pelo
+            # que comparó el motor y que se guardará como ejemplo aprendido.
             dialog = ExamResultDialog(
-                self.exam_worker.display_path,
+                self.exam_worker.crop_path,
                 result,
                 self,
                 exam_id=self.exam_worker.exam_id,
