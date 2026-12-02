@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-import math
 from collections import defaultdict
 from pathlib import Path
 
@@ -39,17 +37,17 @@ def _feature_vector(path: str | Path) -> np.ndarray:
     edge_hist, _ = np.histogram(edges, bins=8, range=(0, 256))
     edge_hist = edge_hist / max(1, edge_hist.sum())
     vector = np.concatenate((np.asarray(hist_parts, dtype=np.float32), spatial, edge_hist.astype(np.float32)))
-    norm = float(np.linalg.norm(vector))
-    return vector / norm if norm else vector
+    return vector
 
 
 def _similarity(a: np.ndarray, b: np.ndarray) -> float:
     # Blend descriptor cosine similarity and normalized spatial distance.
-    cosine = float(np.clip(np.dot(a, b), 0.0, 1.0))
+    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
+    cosine = float(np.clip(np.dot(a, b) / denom if denom else 0.0, 0.0, 1.0))
     spatial_a, spatial_b = a[36:292], b[36:292]
     spatial_distance = float(np.mean(np.abs(spatial_a - spatial_b)))
-    spatial_score = max(0.0, 1.0 - spatial_distance * 2.0)
-    return 0.62 * cosine + 0.38 * spatial_score
+    spatial_score = max(0.0, 1.0 - spatial_distance)
+    return 0.55 * cosine + 0.45 * spatial_score
 
 
 def exam_from_references(selected_image: str | Path, references: list[dict], top_k: int = 5) -> str:
@@ -106,8 +104,8 @@ def exam_from_references(selected_image: str | Path, references: list[dict], top
             lines.append(f"• {key}: " + " / ".join(selected_values))
     lines.extend([
         "",
-        "Nota: la comparación se realiza localmente. El resultado no indica si la fotografía "
-        "ya estaba guardada; solo presenta características estimadas a partir de referencias.",
+        "La comparación se realiza localmente y el resultado se presenta como características "
+        "estimadas, sin revelar qué referencia concreta contribuyó.",
     ])
     return "\n".join(lines)
 
