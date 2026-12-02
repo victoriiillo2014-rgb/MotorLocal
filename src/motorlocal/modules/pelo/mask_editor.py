@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
     QComboBox, QMessageBox, QWidget
 )
+from motorlocal.ui.window_utils import center_dialog_on_parent
 
 
 class MaskCanvas(QWidget):
@@ -115,7 +116,7 @@ class HairMaskEditor(QDialog):
         self.image_id = image_id
         self.saved_paths = None
         self.setWindowTitle("MotorLocal · Editor de máscara de Pelo")
-        self.resize(1000, 720)
+        self.resize(940, 660)
 
         layout = QVBoxLayout(self)
         help_label = QLabel("Pinta sobre el cabello para marcarlo. Cambia a Borrador para quitar zonas.")
@@ -151,6 +152,7 @@ class HairMaskEditor(QDialog):
         actions.addWidget(cancel)
         actions.addWidget(save)
         layout.addLayout(actions)
+        center_dialog_on_parent(self, parent)
 
     def clear_mask(self):
         self.canvas._snapshot()
