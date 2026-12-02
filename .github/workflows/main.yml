@@ -10,7 +10,6 @@ on:
       - main
 
 concurrency:
-  # Aísla las ejecuciones de PR de las de push para que no se cancelen entre sí.
   group: motorlocal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
@@ -32,7 +31,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pyinstaller
+          pip install pyinstaller pytest
       - name: Comprobar sintaxis
         run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
@@ -46,52 +45,62 @@ jobs:
         shell: pwsh
         run: |
           $catalog = "dist\MotorLocal\_internal\motorlocal\modules\pelo\catalogs\colores.json"
-          if (!(Test-Path $catalog)) {
-            $catalog = "dist\MotorLocal\motorlocal\modules\pelo\catalogs\colores.json"
-          }
-          if (!(Test-Path $catalog)) {
-            Write-Error "Falta colores.json dentro del paquete compilado. No se publicará esta versión."
-            Get-ChildItem "dist\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
-            exit 1
-          }
-          Write-Host "Catálogo verificado: $catalog"
+          if (!(Test-Path $catalog)) { $catalog = "dist\MotorLocal\motorlocal\modules\pelo\catalogs\colores.json" }
+          if (!(Test-Path $catalog)) { Write-Error "Falta colores.json"; exit 1 }
       - name: Incluir actualizador dentro de la carpeta MotorLocal
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "dist\MotorLocal\Actualizador" | Out-Null
           Copy-Item "dist\MotorLocal-Actualizador.exe" "dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe" -Force
-      - name: Generar manifiesto incremental SHA-256
+      - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist\MotorLocal").Path
           $files = @()
           Get-ChildItem $root -File -Recurse | Where-Object {
-            $_.FullName.Substring($root.Length + 1).Replace("\", "/") -ne "Actualizador/MotorLocal-Actualizador.exe"
+            $rel = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
+            $rel -notin @("manifest.json", "Actualizador/MotorLocal-Actualizador.exe")
           } | ForEach-Object {
-            $relative = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
+            $relative = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            $files += @{ path = $relative; sha256 = $hash; size = $_.Length }
+            $files += @{ path = $relative; sha256 = $hash; size = [int64]$_.Length }
           }
+          $packageRoot = "dist\package"
+          New-Item -ItemType Directory -Force $packageRoot | Out-Null
+          foreach ($file in $files) {
+            $source = Join-Path $root $file.path
+            $destination = Join-Path $packageRoot $file.path
+            $parent = Split-Path $destination -Parent
+            New-Item -ItemType Directory -Force $parent | Out-Null
+            Copy-Item $source $destination -Force
+          }
+          Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
+          $zip = Get-Item "dist\MotorLocal-Windows.zip"
+          $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
+            package = @{
+              url = "https://raw.githubusercontent.com/victoriiillo2014-rgb/MotorLocal/distribution/MotorLocal-Windows.zip"
+              sha256 = $zipHash
+              size = [int64]$zip.Length
+            }
             files = $files
           }
-          $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\MotorLocal\manifest.json" -Encoding utf8
-      - name: Publicar distribución incremental
+          $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
+          New-Item -ItemType Directory -Force "dist\distribution" | Out-Null
+          Copy-Item "dist\manifest.json" "dist\distribution\manifest.json" -Force
+          Copy-Item "dist\MotorLocal-Windows.zip" "dist\distribution\MotorLocal-Windows.zip" -Force
+      - name: Publicar distribución ZIP y manifiesto
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: distribution
-          publish_dir: dist/MotorLocal
+          publish_dir: dist/distribution
           keep_files: false
           force_orphan: true
-      - name: Empaquetar ZIP de respaldo
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "dist\MotorLocal\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
       - name: Publicar como artefacto de Actions
         uses: actions/upload-artifact@v6
         with:
