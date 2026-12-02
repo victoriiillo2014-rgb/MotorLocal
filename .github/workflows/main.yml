@@ -54,12 +54,19 @@ jobs:
             exit 1
           }
           Write-Host "Catálogo verificado: $catalog"
+      - name: Incluir actualizador dentro de la carpeta MotorLocal
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "dist\\MotorLocal\\Actualizador" | Out-Null
+          Copy-Item "dist\\MotorLocal-Actualizador.exe" "dist\\MotorLocal\\Actualizador\\MotorLocal-Actualizador.exe" -Force
       - name: Generar manifiesto incremental SHA-256
         shell: pwsh
         run: |
           $root = (Resolve-Path "dist\\MotorLocal").Path
           $files = @()
-          Get-ChildItem $root -File -Recurse | ForEach-Object {
+          Get-ChildItem $root -File -Recurse | Where-Object {
+            $_.FullName.Substring($root.Length + 1).Replace("\\", "/") -ne "Actualizador/MotorLocal-Actualizador.exe"
+          } | ForEach-Object {
             $relative = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             $files += @{ path = $relative; sha256 = $hash; size = $_.Length }
@@ -72,7 +79,7 @@ jobs:
           }
           $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\\MotorLocal\\manifest.json" -Encoding utf8
       - name: Publicar distribución incremental
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
