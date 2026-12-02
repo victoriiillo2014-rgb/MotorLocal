@@ -6,6 +6,7 @@ from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
 from motorlocal.core.visual_library import VisualLibrary
+from motorlocal.core.catalog_loader import CatalogError, load_catalog
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 
@@ -109,20 +110,59 @@ class MainWindow(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
+        dialog.resize(520, 620)
         form = QFormLayout(dialog)
         fields = {}
-        options = {
-            "Color": ["No especificado", "Negro", "Castaño oscuro", "Castaño medio", "Castaño claro", "Rubio", "Pelirrojo", "Canoso", "Fantasía", "Personalizado"],
-            "Longitud": ["No especificado", "Rapado", "Corto", "A los hombros", "Media espalda", "Largo", "Muy largo"],
-            "Textura": ["No especificado", "Liso", "Ondulado", "Rizado", "Muy rizado", "Afro", "Mixto"],
-            "Flequillo": ["No especificado", "Sin flequillo", "Recto", "De cortina", "Lateral", "Abierto", "Microflequillo"],
-            "Peinado": ["No especificado", "Suelto", "Coleta alta", "Coleta baja", "Moño", "Semirrecogido", "Trenzado", "Ondas", "Bob", "Pixie", "Wolf cut"],
-        }
-        for name, values in options.items():
+        custom_fields = {}
+        catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
+        field_catalogs = [
+            ("Color", "colores.json"),
+            ("Longitud", "longitudes.json"),
+            ("Textura", "texturas.json"),
+            ("Flequillo", "flequillos.json"),
+            ("Peinado", "peinados.json"),
+            ("Corte", "cortes.json"),
+            ("Recogido", "recogidos.json"),
+            ("Coleta", "coletas.json"),
+            ("Trenza", "trenzas.json"),
+            ("Moño", "monos.json"),
+            ("Capas y degradados", "capas_y_degradados.json"),
+            ("Partición", "particiones.json"),
+            ("Peluca o extensión", "pelucas_y_extensiones.json"),
+            ("Accesorios", "accesorios.json"),
+        ]
+        try:
+            for field_name, filename in field_catalogs:
+                catalog = load_catalog(catalog_dir / filename)
+                combo = QComboBox()
+                combo.addItem("No especificado")
+                combo.addItems([item["label"] for item in catalog["items"]])
+                custom = QLineEdit()
+                custom.setPlaceholderText("Escribe el valor personalizado")
+                custom.setVisible(False)
+                combo.currentTextChanged.connect(
+                    lambda text, edit=custom: edit.setVisible(
+                        any(term in text.casefold() for term in ("personalizado", "otro", "otros"))
+                    )
+                )
+                fields[field_name] = combo
+                custom_fields[field_name] = custom
+                form.addRow(field_name, combo)
+                form.addRow("", custom)
+        except CatalogError as exc:
+            QMessageBox.critical(self, "Error de catálogo", str(exc))
+            return
+
+        volume_catalog = load_catalog(catalog_dir / "volumen_y_acabados.json")
+        volume_labels = [item["label"] for item in volume_catalog["items"]]
+        volume_options = ["No especificado"] + [label for label in volume_labels if label in {"Bajo", "Medio", "Alto", "Muy alto"}]
+        finish_options = ["No especificado"] + [label for label in volume_labels if label not in {"Bajo", "Medio", "Alto", "Muy alto"}]
+        for field_name, values in (("Volumen", volume_options), ("Acabado", finish_options)):
             combo = QComboBox()
             combo.addItems(values)
-            fields[name] = combo
-            form.addRow(name, combo)
+            fields[field_name] = combo
+            form.addRow(field_name, combo)
+
         notes = QLineEdit()
         form.addRow("Notas", notes)
         buttons = QDialogButtonBox(
@@ -133,7 +173,19 @@ class MainWindow(QMainWindow):
         form.addRow(buttons)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            attrs = {key: value.currentText() for key, value in fields.items() if value.currentIndex() != 0}
+            attrs = {}
+            for key, value in fields.items():
+                selected = value.currentText()
+                if value.currentIndex() == 0:
+                    continue
+                if key in custom_fields and any(term in selected.casefold() for term in ("personalizado", "otro", "otros")):
+                    custom_value = custom_fields[key].text().strip()
+                    if not custom_value:
+                        QMessageBox.warning(self, "Falta valor", f"Completa el campo personalizado: {key}.")
+                        return
+                    attrs[key] = custom_value
+                else:
+                    attrs[key] = selected
             if not attrs:
                 QMessageBox.warning(self, "Sin datos", "Selecciona alguna característica.")
                 return
