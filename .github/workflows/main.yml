@@ -82,7 +82,7 @@ jobs:
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
             package = @{
-              url = "https://raw.githubusercontent.com/victoriiillo2014-rgb/MotorLocal/distribution/MotorLocal-Windows.zip"
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
@@ -120,4 +120,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/MotorLocal-Windows.zip
+            dist/manifest.json
             dist/MotorLocal-Actualizador.exe
