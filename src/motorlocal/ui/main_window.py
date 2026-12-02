@@ -291,8 +291,8 @@ class MainWindow(QMainWindow):
                 else:
                     catalog = load_catalog(catalog_dir / filename)
                     options = [item["label"] for item in catalog["items"]]
+                    options = filtered_options(field_name, options, {})
                     if field_name == "Peinado":
-                        options = filtered_options(field_name, options, {})
                         options.extend(["Coleta", "Trenza", "Moño"])
                     combo.addItems(options)
                 custom = QLineEdit()
