@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Versión del Release (por ejemplo, v0.2.0)"
+        description: "Versión del Release (por ejemplo, v0.2.43)"
         required: true
-        default: "v0.2.0"
+        default: "v0.2.43"
         type: string
       publish_release:
         description: "Publicar también en GitHub Releases"
@@ -66,7 +66,7 @@ jobs:
       - name: Empaquetar ZIP
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist\MotorLocal\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
+          Compress-Archive -Path "dist\\MotorLocal\\*" -DestinationPath "dist\\MotorLocal-Windows.zip" -Force
       - name: Publicar como artefacto de Actions
         uses: actions/upload-artifact@v4
         with:
@@ -75,10 +75,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Crear GitHub Release
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        if: github.ref == 'refs/heads/main' && ((github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
           name: MotorLocal ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
           generate_release_notes: true
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
           files: dist/MotorLocal-Windows.zip
