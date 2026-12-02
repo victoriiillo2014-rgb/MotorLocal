@@ -44,7 +44,7 @@ def test_pink_hair_does_not_get_misreported_as_brown(tmp_path: Path):
     result = exam_from_references(selected, [
         {"path": str(reference), "attributes": {"Color": "Castaño oscuro"}}
     ])
-    assert "SIN COINCIDENCIA FIABLE" in result
+    assert "NO SE PUEDE IDENTIFICAR CON SEGURIDAD" in result
     assert "Castaño oscuro" not in result
     assert "No identificado" in result
     assert "No se han generado características por aproximación" in result
