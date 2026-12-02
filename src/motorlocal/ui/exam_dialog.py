@@ -36,11 +36,12 @@ class ExamResultDialog(QDialog):
         self.exam_id = exam_id
         self.crop_path = crop_path
         self.feedback_entries = []
+        self.reference_id = ""
         self.use_learning_example = QCheckBox(
             "Guardar este recorte como nuevo ejemplo para futuros exámenes "
             "(solo con las correcciones que confirme)"
         )
-        self.use_learning_example.setChecked(True)
+        self.use_learning_example.setChecked(False)
 
         layout = QVBoxLayout(self)
         title = QLabel("Resultado del examen de Pelo")
@@ -63,6 +64,8 @@ class ExamResultDialog(QDialog):
 
         parsed = {}
         for line in result.splitlines():
+            if line.startswith("ID_REFERENCIA:"):
+                self.reference_id = line.partition(":")[2].strip()
             if line.startswith("• ") and ":" in line:
                 field, value = line[2:].split(":", 1)
                 parsed[field.strip()] = value.strip()
@@ -166,6 +169,7 @@ class ExamResultDialog(QDialog):
                 "accepted_values": accepted,
                 "corrected_value": corrected,
                 "verdict": verdict,
+                "reference_id": self.reference_id or None,
             })
         self.feedback_entries = entries
         self.accept()
