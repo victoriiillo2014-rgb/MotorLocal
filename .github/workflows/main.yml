@@ -66,6 +66,9 @@ jobs:
           Invoke-WebRequest -Uri "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/manifest.json" -OutFile "dist\previous-manifest.json"
           $previous = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
           if (!$previous.updater -or !$previous.updater.commit -or !$previous.updater.sha256) { throw "No se pudieron recuperar los metadatos del actualizador existente." }
+          # El actualizador que ya tienen los usuarios se compiló con este commit.
+          # Mantenerlo evita que intente descargarse y sustituirse a sí mismo.
+          $previous.updater.commit = "1676feb63c116f606f2b248a17c0f268ff869eb8"
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
