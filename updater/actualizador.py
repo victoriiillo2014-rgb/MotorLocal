@@ -285,7 +285,7 @@ class Updater:
         script += 'copy /Y "%SOURCE%" "%TARGET%.replacement" >NUL\r\n'
         script += 'if errorlevel 1 goto failed\r\nmove /Y "%TARGET%.replacement" "%TARGET%" >NUL\r\n'
         script += 'start "" "%TARGET%" --resume-update --root "' + str(root_folder) + '"\r\ndel "%~f0"\r\nexit /b 0\r\n'
-        script += ':failed\\r\\necho No se pudo sustituir el actualizador.\\r\\npause\\r\\n'
+        script += ':failed\r\necho No se pudo sustituir el actualizador.\r\npause\r\n'
         helper.write_text(script, encoding='utf-8')
         subprocess.Popen(['cmd.exe', '/c', 'start', '', str(helper)], cwd=str(current.parent), close_fds=True)
         self.root.after(300, self.root.destroy)
