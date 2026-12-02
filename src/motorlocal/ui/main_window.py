@@ -31,15 +31,18 @@ class MainWindow(QMainWindow):
         base = QWidget()
         self.setCentralWidget(base)
         lay = QVBoxLayout(base)
-        bar = QHBoxLayout()
+        bar = QGridLayout()
+        bar.setHorizontalSpacing(6)
+        bar.setVerticalSpacing(6)
         self.btn = QPushButton("Importar fotografías")
         self.classify = QPushButton("Editar máscara / Clasificar Pelo")
         self.refresh = QPushButton("Actualizar")
         self.reset_test_data = QPushButton("Reiniciar datos de prueba")
         self.exam_button = QPushButton("Examen local")
         self.exam_worker = None
-        for button in (self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button):
-            bar.addWidget(button)
+        for index, button in enumerate((self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button)):
+            button.setMinimumWidth(0)
+            bar.addWidget(button, index // 3, index % 3)
         lay.addLayout(bar)
 
         split = QSplitter()
@@ -171,45 +174,43 @@ class MainWindow(QMainWindow):
         # cuando el monitor tiene poca resolución o escala alta de Windows.
         screen = self.screen()
         available = screen.availableGeometry() if screen else self.geometry()
-        dialog_width = max(480, min(1400, available.width() - 28))
-        dialog_height = max(360, min(820, available.height() - 28))
+        dialog_width = min(1400, available.width())
+        dialog_height = min(820, available.height())
         dialog.resize(dialog_width, dialog_height)
-        dialog.setMinimumSize(min(520, dialog_width), min(400, dialog_height))
+        dialog.setMinimumSize(min(380, dialog_width), min(300, dialog_height))
 
         dialog_layout = QVBoxLayout(dialog)
-        content_layout = QHBoxLayout()
-        content_layout.setSpacing(12)
+        content_layout = QVBoxLayout()
+        content_layout.setSpacing(8)
 
         preview_panel = QWidget()
-        preview_panel.setFixedWidth(230)
-        preview_layout = QVBoxLayout(preview_panel)
+        preview_layout = QHBoxLayout(preview_panel)
         preview_layout.setContentsMargins(4, 4, 4, 4)
         preview_layout.addWidget(QLabel("Fotografía original"))
         original_preview = QLabel()
         original_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        original_preview.setMinimumSize(210, 190)
+        original_preview.setMinimumSize(100, 80)
         original_pixmap = QPixmap(str(original_path))
         if not original_pixmap.isNull():
             original_preview.setPixmap(original_pixmap.scaled(
-                210, 190, Qt.AspectRatioMode.KeepAspectRatio,
+                150, 115, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             ))
         preview_layout.addWidget(original_preview)
         preview_layout.addWidget(QLabel("Recorte de pelo que estás clasificando"))
         crop_preview = QLabel()
         crop_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        crop_preview.setMinimumSize(210, 220)
+        crop_preview.setMinimumSize(100, 80)
         crop_path = self.root / editor.saved_paths["crop"]
         crop_pixmap = QPixmap(str(crop_path))
         if not crop_pixmap.isNull():
             crop_preview.setPixmap(crop_pixmap.scaled(
-                210, 220, Qt.AspectRatioMode.KeepAspectRatio,
+                150, 115, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             ))
         else:
             crop_preview.setText("No se pudo cargar el recorte")
         preview_layout.addWidget(crop_preview, 1)
-        preview_layout.addStretch(1)
         content_layout.addWidget(preview_panel)
 
         form_widget = QWidget()
@@ -288,19 +289,19 @@ class MainWindow(QMainWindow):
             fields[field_name] = combo
             cards.append(add_field_card(field_name, combo))
 
-        # Cuatro columnas por cuatro filas: todos los desplegables quedan
-        # a la vista. Cada tarjeta usa etiqueta y desplegable en horizontal.
-        columns = 4
+        # Dos columnas para mantener controles legibles en pantallas estrechas.
+        # El formulario queda dentro del desplazamiento vertical, sin ocultar acciones.
+        columns = 2
         for index, card in enumerate(cards):
             form.addWidget(card, index // columns, index % columns)
         for column in range(columns):
             form.setColumnStretch(column, 1)
-        content_layout.addWidget(form_widget, 1)
+        content_layout.addWidget(form_widget)
         content_container = QWidget()
         content_container.setLayout(content_layout)
         content_scroll = QScrollArea(dialog)
         content_scroll.setWidgetResizable(True)
-        content_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        content_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         content_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         content_scroll.setWidget(content_container)
         dialog_layout.addWidget(content_scroll, 1)
