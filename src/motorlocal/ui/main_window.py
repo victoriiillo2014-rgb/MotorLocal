@@ -26,7 +26,7 @@ class MainWindow(QMainWindow):
         self.central = self.dbs.central()
         self.importer = ImageImporter(self.root, self.central)
         self.library = VisualLibrary(self.root, self.central)
-        self.hair = None  # La base especializada se abre solo al entrar en la clasificación
+        self.hair = None  # Se abre al consultar los estados de clasificación y aprendizaje
 
         base = QWidget()
         self.setCentralWidget(base)
@@ -89,7 +89,8 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             self.status.setText(f"No se pudo consultar el aprendizaje de Pelo: {exc}")
 
-        for row in self.library.list_images():
+        image_rows = self.library.list_images()
+        for row in image_rows:
             image_id = row["image_id"]
             reference_count, feedback_count = classified.get(image_id, (0, 0))
             if reference_count:
@@ -111,7 +112,7 @@ class MainWindow(QMainWindow):
         self.status.setText(
             f"{self.list.count()} imágenes · ✓ Clasificadas: "
             f"{sum(1 for count, _ in classified.values() if count)} · "
-            f"Pendientes: {sum(1 for row in self.library.list_images() if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
+            f"Pendientes: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
         )
 
     def import_images(self):
