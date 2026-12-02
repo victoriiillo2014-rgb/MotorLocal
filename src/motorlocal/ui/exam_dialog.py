@@ -94,8 +94,8 @@ class ExamResultDialog(QDialog):
 
             status = QComboBox()
             status.addItems(list(STATUS_LABELS))
-            if predicted.casefold() in {"no identificado", "no especificado", "no especificada"}:
-                status.setCurrentText("No identificado")
+            # "Pendiente" es el valor inicial: no se registra como feedback
+            # hasta que la persona elija expresamente un veredicto.
             self.status_boxes[field] = status
             self.table.setCellWidget(row, 2, status)
 
@@ -130,6 +130,10 @@ class ExamResultDialog(QDialog):
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
                     check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
+                    if label == "Incorrecto":
+                        check.setChecked(False)
+                    elif label == "Correcto":
+                        check.setChecked(True)
             status.currentTextChanged.connect(update_checks)
 
         layout.addWidget(self.table, 1)
