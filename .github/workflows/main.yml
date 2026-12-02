@@ -62,6 +62,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force "dist\MotorLocal\Actualizador" | Out-Null
           Copy-Item "dist\MotorLocal-Actualizador.exe" "dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe" -Force
+      - name: Añadir archivo de comprobación de actualización
+        shell: pwsh
+        run: |
+          "MotorLocal actualizado correctamente. Este archivo confirma que el actualizador descargó e instaló el paquete completo verificado." | Set-Content "dist\\MotorLocal\\actualziacionexitosa.txt" -Encoding utf8
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
