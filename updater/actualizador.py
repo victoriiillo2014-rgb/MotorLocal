@@ -1,4 +1,5 @@
 import json
+import ctypes
 import os
 import shutil
 import subprocess
@@ -17,7 +18,7 @@ ASSET_NAME = "MotorLocal-Windows.zip"
 APP_NAME = "MotorLocal.exe"
 STATE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MotorLocal" / "Actualizador"
 STATE_FILE = STATE_DIR / "config.json"
-PRESERVE_NAMES = {"Datos", "data", "datos", "BaseDatos", "BibliotecaVisual", "CopiasSeguridad", "Configuracion", "logs", "backups"}
+PRESERVE_NAMES = {"Datos", "data", "datos", "BaseDatos", "BibliotecaVisual", "CopiasSeguridad", "Configuracion", "logs", "backups", "motor_central.db", "pelo.db"}
 
 class Updater:
     def __init__(self, root):
@@ -58,6 +59,16 @@ class Updater:
             messagebox.showwarning("Ubicación necesaria", "Selecciona el archivo MotorLocal.exe correcto.")
             return
         self.save_path()
+        # Solicita elevación UAC si la instalación está protegida (por ejemplo, Program Files).
+        try:
+            if not ctypes.windll.shell32.IsUserAnAdmin():
+                result = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, "", None, 1)
+                if result > 32:
+                    self.root.destroy()
+                    return
+                raise RuntimeError("No se pudieron conceder permisos para actualizar la carpeta elegida.")
+        except AttributeError:
+            pass
         self.button.configure(state="disabled")
         threading.Thread(target=self.update, daemon=True).start()
 
