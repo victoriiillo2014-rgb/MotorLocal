@@ -2,8 +2,10 @@ from pathlib import Path
 import shutil
 from PySide6.QtCore import Qt
 import json
-from motorlocal.core.vision_exam import DEFAULT_MODEL
-from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker, VisionSettingsDialog, open_ai_api_key
+import json
+from motorlocal.core.hair_exam import LocalExamError
+from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
+from motorlocal.ui.window_utils import fit_and_center_window
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
@@ -35,10 +37,9 @@ class MainWindow(QMainWindow):
         self.classify = QPushButton("Editar máscara / Clasificar Pelo")
         self.refresh = QPushButton("Actualizar")
         self.reset_test_data = QPushButton("Reiniciar datos de prueba")
-        self.exam_button = QPushButton("Examen (IA)")
-        self.vision_settings_button = QPushButton("Configurar IA")
+        self.exam_button = QPushButton("Examen local")
         self.exam_worker = None
-        for button in (self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button, self.vision_settings_button):
+        for button in (self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button):
             bar.addWidget(button)
         lay.addLayout(bar)
 
@@ -58,9 +59,9 @@ class MainWindow(QMainWindow):
         self.list.currentItemChanged.connect(self.show_image)
         self.classify.clicked.connect(self.classify_image)
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
-        self.exam_button.clicked.connect(self.run_vision_exam)
-        self.vision_settings_button.clicked.connect(self.configure_vision_exam)
+        self.exam_button.clicked.connect(self.run_local_exam)
         self.load()
+        fit_and_center_window(self, 960, 620)
 
     def load(self):
         self.list.clear()
@@ -209,47 +210,57 @@ class MainWindow(QMainWindow):
                 + editor.saved_paths["mask"] + "\n" + editor.saved_paths["crop"]
             )
 
-    def configure_vision_exam(self):
-        dialog = VisionSettingsDialog(self.root, self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
-            self.status.setText("Examen de visión configurado")
-
-    def run_vision_exam(self):
+    def run_local_exam(self):
         image_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Examen a ciegas · Selecciona una fotografía",
+            "Examen local · Selecciona una fotografía",
             "",
             "Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff)",
         )
         if not image_path:
             return
 
-        api_key = open_ai_api_key()
-        if not api_key:
-            QMessageBox.information(
-                self,
-                "Configurar análisis visual",
-                "Para analizar la foto hace falta una clave de OpenAI API. "
-                "La API tiene facturación independiente de ChatGPT.",
-            )
-            settings = VisionSettingsDialog(self.root, self)
-            if settings.exec() != QDialog.DialogCode.Accepted:
-                return
-            api_key = open_ai_api_key()
-        if not api_key:
+        try:
+            # La base solo aporta referencias ya clasificadas. No se consulta el hash,
+            # nombre ni identidad de la foto seleccionada para averiguar si existe.
+            hair_db = self.dbs.module("pelo")
+            if self.hair is None:
+                self.hair = HairService(hair_db)
+            hair_rows = hair_db.execute(
+                "SELECT image_id, attributes_json FROM hair_references"
+            ).fetchall()
+            image_rows = self.central.execute(
+                "SELECT image_id, relative_path FROM images"
+            ).fetchall()
+            paths = {row["image_id"]: row["relative_path"] for row in image_rows}
+            references = []
+            for row in hair_rows:
+                relative_path = paths.get(row["image_id"])
+                if not relative_path:
+                    continue
+                try:
+                    attributes = json.loads(row["attributes_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
+                references.append({
+                    "path": str(self.root / relative_path),
+                    "attributes": attributes,
+                })
+        except Exception as exc:
+            QMessageBox.critical(self, "No se pudo preparar el examen", str(exc))
             return
 
-        model = DEFAULT_MODEL
-        config_path = self.root / "Configuracion" / "examen_vision.json"
-        try:
-            if config_path.exists():
-                model = json.loads(config_path.read_text(encoding="utf-8")).get("model", DEFAULT_MODEL)
-        except (OSError, json.JSONDecodeError):
-            pass
+        if not references:
+            QMessageBox.information(
+                self,
+                "Faltan referencias clasificadas",
+                "Para realizar el examen local, primero importa y clasifica algunas fotografías de Pelo.",
+            )
+            return
 
         self.exam_button.setEnabled(False)
-        self.status.setText("Examen a ciegas: analizando la fotografía…")
-        self.exam_worker = ExamWorker(image_path, api_key, model, self)
+        self.status.setText("Examen local: comparando referencias…")
+        self.exam_worker = ExamWorker(image_path, references, self)
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
