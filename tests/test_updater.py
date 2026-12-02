@@ -148,3 +148,39 @@ def test_preserve_latest_zip_keeps_verified_package_and_metadata(tmp_path):
     metadata = (saved.parent / "informacion.json").read_text(encoding="utf-8")
     assert "commit123" in metadata
     assert manifest_data["package"]["sha256"] in metadata
+
+
+
+def test_rolling_backup_replaces_previous_copy_only_after_success(tmp_path):
+    from updater.actualizador import prepare_rolling_backup, publish_rolling_backup
+
+    state = tmp_path / "Datos" / "Actualizador"
+    state.mkdir(parents=True)
+    previous = state / "respaldo-anterior"
+    previous.mkdir()
+    (previous / "version.txt").write_text("version anterior", encoding="utf-8")
+
+    work = prepare_rolling_backup(state)
+    (work / "MotorLocal.exe").write_text("nueva copia", encoding="utf-8")
+    published = publish_rolling_backup(work, state)
+
+    assert published == previous
+    assert (previous / "MotorLocal.exe").read_text(encoding="utf-8") == "nueva copia"
+    assert not (previous / "version.txt").exists()
+    assert not (state / "respaldo-anterior-temporal").exists()
+    assert not (state / "respaldo-en-curso").exists()
+
+
+def test_prepare_rolling_backup_does_not_destroy_last_good_backup(tmp_path):
+    from updater.actualizador import prepare_rolling_backup
+
+    state = tmp_path / "Datos" / "Actualizador"
+    previous = state / "respaldo-anterior"
+    previous.mkdir(parents=True)
+    (previous / "version.txt").write_text("conservar", encoding="utf-8")
+
+    work = prepare_rolling_backup(state)
+    (work / "MotorLocal.exe").write_text("en curso", encoding="utf-8")
+
+    assert (previous / "version.txt").read_text(encoding="utf-8") == "conservar"
+    assert (work / "MotorLocal.exe").exists()
