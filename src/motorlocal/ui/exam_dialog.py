@@ -15,7 +15,7 @@ from motorlocal.ui.window_utils import center_dialog_on_parent
 
 def split_predicted_values(value: str) -> list[str]:
     """Separa valores múltiples solo ante delimitadores habituales explícitos."""
-    parts = re.split(r"\\s*;\\s*|\\s+\\+\\s+|,\\s*|\\s+y\\s+", value, flags=re.IGNORECASE)
+    parts = re.split(r"\s*;\s*|\s+\+\s+|,\s*|\s+y\s+", value, flags=re.IGNORECASE)
     return [part.strip() for part in parts if part.strip()]
 
 
