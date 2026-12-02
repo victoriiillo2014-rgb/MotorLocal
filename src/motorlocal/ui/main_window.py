@@ -167,21 +167,56 @@ class MainWindow(QMainWindow):
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
 
-        # El formulario se distribuye en columnas para que todos los desplegables
-        # queden visibles al abrirlo, sin obligar a desplazarse verticalmente.
+        # Ventana amplia: previsualización fija a la izquierda y todos los
+        # campos en una cuadrícula compacta a la derecha, sin scroll vertical.
         screen = self.screen()
         available = screen.availableGeometry() if screen else self.geometry()
-        dialog_width = min(1220, max(680, available.width() - 48))
-        dialog_height = min(760, max(520, available.height() - 64))
+        dialog_width = max(900, min(1600, available.width() - 36))
+        dialog_height = max(560, min(820, available.height() - 48))
         dialog.resize(dialog_width, dialog_height)
-        dialog.setMinimumWidth(min(680, max(420, available.width() - 32)))
+        dialog.setMinimumSize(min(900, available.width() - 20), min(560, available.height() - 20))
 
         dialog_layout = QVBoxLayout(dialog)
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(12)
+
+        preview_panel = QWidget()
+        preview_panel.setFixedWidth(230)
+        preview_layout = QVBoxLayout(preview_panel)
+        preview_layout.setContentsMargins(4, 4, 4, 4)
+        preview_layout.addWidget(QLabel("Fotografía original"))
+        original_preview = QLabel()
+        original_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        original_preview.setMinimumSize(210, 190)
+        original_pixmap = QPixmap(str(original_path))
+        if not original_pixmap.isNull():
+            original_preview.setPixmap(original_pixmap.scaled(
+                210, 190, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+        preview_layout.addWidget(original_preview)
+        preview_layout.addWidget(QLabel("Recorte de pelo que estás clasificando"))
+        crop_preview = QLabel()
+        crop_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        crop_preview.setMinimumSize(210, 220)
+        crop_path = self.root / editor.saved_paths["crop"]
+        crop_pixmap = QPixmap(str(crop_path))
+        if not crop_pixmap.isNull():
+            crop_preview.setPixmap(crop_pixmap.scaled(
+                210, 220, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+        else:
+            crop_preview.setText("No se pudo cargar el recorte")
+        preview_layout.addWidget(crop_preview, 1)
+        preview_layout.addStretch(1)
+        content_layout.addWidget(preview_panel)
+
         form_widget = QWidget()
         form = QGridLayout(form_widget)
-        form.setContentsMargins(10, 10, 10, 10)
-        form.setHorizontalSpacing(14)
-        form.setVerticalSpacing(12)
+        form.setContentsMargins(4, 4, 4, 4)
+        form.setHorizontalSpacing(8)
+        form.setVerticalSpacing(6)
         fields = {}
         custom_fields = {}
         cards = []
@@ -206,13 +241,18 @@ class MainWindow(QMainWindow):
         def add_field_card(field_name, combo, custom=None):
             card = QWidget()
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(2, 2, 2, 2)
-            card_layout.setSpacing(4)
+            card_layout.setContentsMargins(3, 3, 3, 3)
+            card_layout.setSpacing(3)
+            row_layout = QHBoxLayout()
+            row_layout.setContentsMargins(0, 0, 0, 0)
             label = QLabel(field_name)
             label.setWordWrap(True)
-            card_layout.addWidget(label)
+            label.setMinimumWidth(76)
+            label.setMaximumWidth(105)
+            row_layout.addWidget(label)
             combo.setMinimumWidth(0)
-            card_layout.addWidget(combo)
+            row_layout.addWidget(combo, 1)
+            card_layout.addLayout(row_layout)
             if custom is not None:
                 card_layout.addWidget(custom)
             return card
@@ -248,15 +288,15 @@ class MainWindow(QMainWindow):
             fields[field_name] = combo
             cards.append(add_field_card(field_name, combo))
 
-        # Cuatro columnas en pantallas normales; se reduce a tres o dos
-        # solo cuando la resolución disponible no permite mantenerlas.
-        columns = 4 if dialog_width >= 1040 else (3 if dialog_width >= 800 else 2)
+        # Cuatro columnas por cuatro filas: todos los desplegables quedan
+        # a la vista. Cada tarjeta usa etiqueta y desplegable en horizontal.
+        columns = 4
         for index, card in enumerate(cards):
             form.addWidget(card, index // columns, index % columns)
         for column in range(columns):
             form.setColumnStretch(column, 1)
-
-        dialog_layout.addWidget(form_widget, 1)
+        content_layout.addWidget(form_widget, 1)
+        dialog_layout.addLayout(content_layout, 1)
         notes = QLineEdit()
         notes.setPlaceholderText("Notas adicionales (opcional)")
         notes_row = QHBoxLayout()
