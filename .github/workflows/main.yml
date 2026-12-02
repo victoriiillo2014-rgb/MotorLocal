@@ -10,7 +10,8 @@ on:
       - main
 
 concurrency:
-  group: motorlocal-release
+  # Aísla las ejecuciones de PR de las de push para que no se cancelen entre sí.
+  group: motorlocal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
