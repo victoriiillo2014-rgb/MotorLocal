@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QRect
 from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QPen
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
-    QComboBox, QMessageBox, QWidget
+    QComboBox, QMessageBox, QWidget, QGridLayout
 )
 from motorlocal.ui.window_utils import center_dialog_on_parent
 
@@ -148,10 +148,10 @@ class HairMaskEditor(QDialog):
         self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
         screen = (parent.screen() if parent else None)
         available = screen.availableGeometry() if screen else None
-        width = min(1040, available.width() - 24) if available else 1040
-        height = min(720, available.height() - 24) if available else 720
-        self.resize(max(480, width), max(360, height))
-        self.setMinimumSize(min(480, max(360, width)), min(360, max(280, height)))
+        width = min(1040, available.width()) if available else 1040
+        height = min(720, available.height()) if available else 720
+        self.resize(width, height)
+        self.setMinimumSize(min(360, width), min(280, height))
 
         layout = QVBoxLayout(self)
         help_label = QLabel(
@@ -163,30 +163,34 @@ class HairMaskEditor(QDialog):
         self.canvas = MaskCanvas(self.image_path)
         layout.addWidget(self.canvas, 1)
 
-        tools = QHBoxLayout()
+        tools = QGridLayout()
+        tools.setHorizontalSpacing(8)
+        tools.setVerticalSpacing(6)
         self.tool = QComboBox()
         self.tool.addItem("Seleccionar recuadro (recomendado)", "rectangle")
         self.tool.addItem("Pincel · dibujar máscara", "brush")
         self.tool.currentIndexChanged.connect(
             lambda _index: self.canvas.set_tool(self.tool.currentData())
         )
-        tools.addWidget(QLabel("Selección"))
-        tools.addWidget(self.tool)
+        tools.addWidget(QLabel("Selección"), 0, 0)
+        tools.addWidget(self.tool, 0, 1)
         self.mode = QComboBox()
         self.mode.addItems(["Pincel · añadir máscara", "Borrador · quitar máscara"])
         self.mode.currentIndexChanged.connect(
             lambda i: setattr(self.canvas, "erase", i == 1)
         )
-        tools.addWidget(self.mode)
-        tools.addWidget(QLabel("Tamaño del pincel"))
+        tools.addWidget(self.mode, 0, 2)
+        tools.addWidget(QLabel("Tamaño del pincel"), 1, 0)
         self.size = QSlider(Qt.Orientation.Horizontal)
         self.size.setRange(3, 160)
         self.size.setValue(28)
         self.size.valueChanged.connect(lambda value: setattr(self.canvas, "brush", value))
-        tools.addWidget(self.size, 1)
+        tools.addWidget(self.size, 1, 1, 1, 2)
         undo = QPushButton("Deshacer")
         undo.clicked.connect(self.canvas.undo)
-        tools.addWidget(undo)
+        tools.addWidget(undo, 1, 3)
+        tools.setColumnStretch(1, 1)
+        tools.setColumnStretch(2, 1)
         layout.addLayout(tools)
 
         actions = QHBoxLayout()
