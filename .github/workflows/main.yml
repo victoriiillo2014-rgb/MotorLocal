@@ -89,6 +89,40 @@ jobs:
             files = $files
           }
           $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
+      - name: Verificar ZIP completo contra el manifiesto
+        shell: pwsh
+        run: |
+          @'
+          import hashlib, json, zipfile
+          from pathlib import Path
+          manifest = json.loads(Path("dist/manifest.json").read_text(encoding="utf-8-sig"))
+          archive_path = Path("dist/MotorLocal-Windows.zip")
+          package = manifest["package"]
+          data_hash = hashlib.sha256()
+          size = 0
+          with archive_path.open("rb") as stream:
+              for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                  data_hash.update(chunk)
+                  size += len(chunk)
+          if size != package["size"] or data_hash.hexdigest() != package["sha256"]:
+              raise SystemExit("El ZIP no coincide con su SHA-256/tamaño del manifiesto.")
+          expected = {item["path"]: item for item in manifest["files"]}
+          with zipfile.ZipFile(archive_path) as archive:
+              actual = {info.filename: info for info in archive.infolist() if not info.is_dir()}
+              if set(actual) != set(expected):
+                  raise SystemExit("Los archivos internos del ZIP no coinciden con el manifiesto.")
+              for name, item in expected.items():
+                  info = actual[name]
+                  if info.file_size != item["size"]:
+                      raise SystemExit(f"Tamaño ZIP incorrecto: {name}: {info.file_size} != {item['size']}")
+                  digest = hashlib.sha256()
+                  with archive.open(info) as source:
+                      for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                          digest.update(chunk)
+                  if digest.hexdigest() != item["sha256"]:
+                      raise SystemExit(f"SHA-256 interno incorrecto: {name}")
+          print(f"ZIP verificado: {len(expected)} archivos, {size} bytes.")
+          '@ | python -
           New-Item -ItemType Directory -Force "dist\distribution" | Out-Null
           Copy-Item "dist\manifest.json" "dist\distribution\manifest.json" -Force
           Copy-Item "dist\MotorLocal-Windows.zip" "dist\distribution\MotorLocal-Windows.zip" -Force
