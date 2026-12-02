@@ -58,10 +58,10 @@ jobs:
           $root = (Resolve-Path "dist\MotorLocal").Path
           $files = @()
           Get-ChildItem $root -File -Recurse | Where-Object {
-            $rel = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
+            $rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
             $rel -notin @("manifest.json", "Actualizador/MotorLocal-Actualizador.exe")
           } | ForEach-Object {
-            $relative = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
+            $relative = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             $files += @{ path = $relative; sha256 = $hash; size = [int64]$_.Length }
           }
