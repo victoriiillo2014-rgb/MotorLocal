@@ -73,7 +73,7 @@ def test_confirmed_correction_can_become_a_separate_learning_example():
         (learning_id,),
     ).fetchone()
     assert json.loads(row["attributes_json"]) == {
-        "Color": "Castaño únicamente"
+        "Color": "Castaño"
     }
     assert row["crop_path"] == "exam-crop-2.png"
     assert "aprendizaje confirmado" in row["notes"]
