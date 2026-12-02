@@ -108,7 +108,7 @@ jobs:
               size = [int64]$zip.Length
             }
             updater = @{
-              version = "0.1.0"
+              version = "0.1.1"
               commit = "\${{ github.sha }}"
               sha256 = $updaterHash
               size = [int64]$updaterZip.Length
