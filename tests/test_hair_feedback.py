@@ -54,7 +54,7 @@ def test_confirmed_correction_can_become_a_separate_learning_example():
         "field_name": "Color",
         "predicted_value": "Castaño; Rosa",
         "accepted_values": ["Castaño"],
-        "corrected_value": "Castaño únicamente",
+        "corrected_value": "Rubio",
         "verdict": "partial",
     }, {
         "field_name": "Textura",
@@ -73,7 +73,7 @@ def test_confirmed_correction_can_become_a_separate_learning_example():
         (learning_id,),
     ).fetchone()
     assert json.loads(row["attributes_json"]) == {
-        "Color": "Castaño"
+        "Color": "Castaño; Rubio"
     }
     assert row["crop_path"] == "exam-crop-2.png"
     assert "aprendizaje confirmado" in row["notes"]
