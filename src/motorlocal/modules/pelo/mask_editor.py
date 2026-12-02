@@ -156,10 +156,10 @@ class HairMaskEditor(QDialog):
         available = screen.availableGeometry() if screen else None
         # El editor debe abrir en una ventana compacta, no maximizada:
         # así evitamos grandes zonas vacías y mantenemos los controles a la vista.
-        width = min(1040, available.width()) if available else 1040
-        height = min(700, available.height()) if available else 700
+        width = min(980, available.width()) if available else 980
+        height = min(640, available.height()) if available else 640
         self.resize(width, height)
-        self.setMinimumSize(min(760, width), min(560, height))
+        self.setMinimumSize(min(680, width), min(480, height))
 
         # Distribución como en el selector de imágenes del Cambiador:
         # herramientas arriba, acciones siempre abajo y fotografía en el área flexible.
@@ -200,7 +200,10 @@ class HairMaskEditor(QDialog):
         tools.addWidget(self.size, 1, 1, 1, 2)
         undo = QPushButton("Deshacer")
         undo.setMinimumHeight(34)
-        undo.clicked.connect(self.canvas.undo)
+        # La conexión debe resolver el canvas al pulsar; aquí todavía no se ha creado.
+        # Acceder a self.canvas directamente durante la construcción impedía abrir
+        # el editor y hacía que el botón principal pareciera no responder.
+        undo.clicked.connect(lambda: self.canvas.undo())
         tools.addWidget(undo, 1, 3)
         tools.setColumnStretch(1, 1)
         tools.setColumnStretch(2, 1)
@@ -208,7 +211,7 @@ class HairMaskEditor(QDialog):
 
         self.canvas = MaskCanvas(self.image_path)
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.canvas.setMinimumSize(240, 180)
+        self.canvas.setMinimumSize(180, 130)
         layout.addWidget(self.canvas, 1)
 
         actions = QHBoxLayout()
