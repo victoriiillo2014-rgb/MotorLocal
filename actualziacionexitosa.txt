@@ -1,0 +1,3 @@
+MotorLocal actualizado correctamente.
+Este archivo forma parte del repositorio y debe llegar al equipo dentro del ZIP de distribución.
+Su presencia confirma que el paquete descargado incluye la señal de actualización solicitada.
