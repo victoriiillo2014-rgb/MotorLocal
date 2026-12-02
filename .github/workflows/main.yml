@@ -100,7 +100,7 @@ jobs:
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
-          $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
+          $previousManifest.updater.commit = "1676feb63c116f606f2b248a17c0f268ff869eb8"
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
