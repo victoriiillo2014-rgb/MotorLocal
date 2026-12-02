@@ -85,13 +85,26 @@ class HairService:
             if verdict not in {"correct", "partial", "wrong"}:
                 continue
             corrected = str(entry.get("corrected_value", "")).strip()
-            accepted = entry.get("accepted_values", [])
-            if corrected:
+            accepted = [
+                str(value).strip() for value in entry.get("accepted_values", [])
+                if str(value).strip().casefold() not in {
+                    "no identificado", "no identificada",
+                    "no especificado", "no especificada",
+                }
+            ]
+            predicted = str(entry.get("predicted_value", "")).strip()
+            if corrected and corrected.casefold() not in {
+                "no identificado", "no identificada",
+                "no especificado", "no especificada",
+            }:
                 attributes[entry["field_name"]] = corrected
             elif accepted:
                 attributes[entry["field_name"]] = "; ".join(accepted)
-            elif verdict == "correct" and entry.get("predicted_value"):
-                attributes[entry["field_name"]] = entry["predicted_value"]
+            elif verdict == "correct" and predicted.casefold() not in {
+                "", "no identificado", "no identificada",
+                "no especificado", "no especificada",
+            }:
+                attributes[entry["field_name"]] = predicted
         if not attributes:
             return None
         return self.save(
