@@ -189,7 +189,9 @@ class MainWindow(QMainWindow):
             if not attrs:
                 QMessageBox.warning(self, "Sin datos", "Selecciona alguna característica.")
                 return
-            if self.hair is None:\n                self.hair = HairService(self.dbs.module("pelo"))\n            self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
+            if self.hair is None:
+                self.hair = HairService(self.dbs.module("pelo"))
+            self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
             QMessageBox.information(
                 self, "Guardado",
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
