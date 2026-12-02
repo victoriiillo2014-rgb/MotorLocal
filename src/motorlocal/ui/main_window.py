@@ -13,6 +13,7 @@ from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
+from motorlocal.core.hair_rules import PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
@@ -240,22 +241,26 @@ class MainWindow(QMainWindow):
         fields = {}
         custom_fields = {}
         cards = []
+        cards_by_field = {}
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
         field_catalogs = [
             ("Color", "colores.json"),
             ("Longitud", "longitudes.json"),
             ("Textura", "texturas.json"),
-            ("Flequillo", "flequillos.json"),
+            ("Flequillo", None),
+            ("Tipo de flequillo", "flequillos.json"),
             ("Peinado", "peinados.json"),
             ("Corte", "cortes.json"),
             ("Recogido", "recogidos.json"),
             ("Coleta", "coletas.json"),
             ("Trenza", "trenzas.json"),
             ("Moño", "monos.json"),
-            ("Capas y degradados", "capas_y_degradados.json"),
+            ("Capas y degradados", None),
+            ("Tipo de capas y degradados", "capas_y_degradados.json"),
             ("Partición", "particiones.json"),
             ("Peluca o extensión", "pelucas_y_extensiones.json"),
-            ("Accesorios", "accesorios.json"),
+            ("Accesorios", None),
+            ("Tipo de accesorio", "accesorios.json"),
         ]
 
         def add_field_card(field_name, combo, custom=None):
@@ -279,10 +284,17 @@ class MainWindow(QMainWindow):
 
         try:
             for field_name, filename in field_catalogs:
-                catalog = load_catalog(catalog_dir / filename)
                 combo = QComboBox()
                 combo.addItem("No especificado")
-                combo.addItems([item["label"] for item in catalog["items"]])
+                if filename is None:
+                    combo.addItems(PARENT_OPTIONS[field_name])
+                else:
+                    catalog = load_catalog(catalog_dir / filename)
+                    options = [item["label"] for item in catalog["items"]]
+                    if field_name == "Peinado":
+                        options = filtered_options(field_name, options, {})
+                        options.extend(["Coleta", "Trenza", "Moño"])
+                    combo.addItems(options)
                 custom = QLineEdit()
                 custom.setPlaceholderText("Valor personalizado")
                 custom.setVisible(False)
@@ -293,7 +305,9 @@ class MainWindow(QMainWindow):
                 )
                 fields[field_name] = combo
                 custom_fields[field_name] = custom
-                cards.append(add_field_card(field_name, combo, custom))
+                card = add_field_card(field_name, combo, custom)
+                cards.append(card)
+                cards_by_field[field_name] = card
         except CatalogError as exc:
             QMessageBox.critical(self, "Error de catálogo", str(exc))
             return
@@ -306,7 +320,20 @@ class MainWindow(QMainWindow):
             combo = QComboBox()
             combo.addItems(values)
             fields[field_name] = combo
-            cards.append(add_field_card(field_name, combo))
+            card = add_field_card(field_name, combo)
+            cards.append(card)
+            cards_by_field[field_name] = card
+
+        def update_category_visibility(*_args):
+            current = {name: combo.currentText() for name, combo in fields.items()
+                       if combo.currentIndex() > 0}
+            for name, card in cards_by_field.items():
+                card.setVisible(is_field_applicable(name, current))
+
+        for name, combo in fields.items():
+            if name in {"Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
+                combo.currentTextChanged.connect(update_category_visibility)
+        update_category_visibility()
 
         # Dos columnas para mantener controles legibles en pantallas estrechas.
         # El formulario queda dentro del desplazamiento vertical, sin ocultar acciones.
@@ -359,6 +386,7 @@ class MainWindow(QMainWindow):
                 return
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
+            attrs = normalize_attributes(attrs)
             self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
             self.load()
             QMessageBox.information(
