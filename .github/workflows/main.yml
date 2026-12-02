@@ -59,11 +59,15 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
-      - name: Compilar actualizador portable independiente
+      - name: Compilar nuevo actualizador independiente
         shell: pwsh
         run: |
           (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
-          # El actualizador se distribuye aparte; MotorLocal no contiene ningún ejecutable/código de actualización.
+          # EXE de un solo archivo dentro de la distribución: mantiene compatibilidad con el actualizador anterior.
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MotorLocal-Actualizador --distpath 'dist/updater' updater\actualizador.py
+          New-Item -ItemType Directory -Force 'dist\MotorLocal\Actualizador' | Out-Null
+          Copy-Item 'dist\updater\MotorLocal-Actualizador.exe' 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
+          # Paquete portable completo para la autoactualización futura del actualizador.
           python -m PyInstaller --noconfirm --clean --onedir --windowed --name MotorLocal-Actualizador --distpath 'dist/updater-portable' updater\actualizador.py
           Move-Item 'dist\updater-portable\MotorLocal-Actualizador' 'dist\updater-portable\Actualizador' -Force
           Compress-Archive -Path 'dist\updater-portable\Actualizador' -DestinationPath 'dist\MotorLocal-Actualizador-portable.zip' -Force
