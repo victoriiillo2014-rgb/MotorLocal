@@ -44,30 +44,30 @@ jobs:
       - name: Verificar catálogos incluidos en el ejecutable
         shell: pwsh
         run: |
-          $catalog = "dist\\MotorLocal\\_internal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+          $catalog = "dist\MotorLocal\_internal\motorlocal\modules\pelo\catalogs\colores.json"
           if (!(Test-Path $catalog)) {
-            $catalog = "dist\\MotorLocal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+            $catalog = "dist\MotorLocal\motorlocal\modules\pelo\catalogs\colores.json"
           }
           if (!(Test-Path $catalog)) {
             Write-Error "Falta colores.json dentro del paquete compilado. No se publicará esta versión."
-            Get-ChildItem "dist\\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
+            Get-ChildItem "dist\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
             exit 1
           }
           Write-Host "Catálogo verificado: $catalog"
       - name: Incluir actualizador dentro de la carpeta MotorLocal
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force "dist\\MotorLocal\\Actualizador" | Out-Null
-          Copy-Item "dist\\MotorLocal-Actualizador.exe" "dist\\MotorLocal\\Actualizador\\MotorLocal-Actualizador.exe" -Force
+          New-Item -ItemType Directory -Force "dist\MotorLocal\Actualizador" | Out-Null
+          Copy-Item "dist\MotorLocal-Actualizador.exe" "dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe" -Force
       - name: Generar manifiesto incremental SHA-256
         shell: pwsh
         run: |
-          $root = (Resolve-Path "dist\\MotorLocal").Path
+          $root = (Resolve-Path "dist\MotorLocal").Path
           $files = @()
           Get-ChildItem $root -File -Recurse | Where-Object {
-            $_.FullName.Substring($root.Length + 1).Replace("\\", "/") -ne "Actualizador/MotorLocal-Actualizador.exe"
+            $_.FullName.Substring($root.Length + 1).Replace("\", "/") -ne "Actualizador/MotorLocal-Actualizador.exe"
           } | ForEach-Object {
-            $relative = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
+            $relative = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             $files += @{ path = $relative; sha256 = $hash; size = $_.Length }
           }
@@ -77,7 +77,7 @@ jobs:
             version = "${{ github.sha }}"
             files = $files
           }
-          $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\\MotorLocal\\manifest.json" -Encoding utf8
+          $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\MotorLocal\manifest.json" -Encoding utf8
       - name: Publicar distribución incremental
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: peaceiris/actions-gh-pages@v4
@@ -90,7 +90,7 @@ jobs:
       - name: Empaquetar ZIP de respaldo
         shell: pwsh
         run: |
-          Compress-Archive -Path "dist\\MotorLocal\\*" -DestinationPath "dist\\MotorLocal-Windows.zip" -Force
+          Compress-Archive -Path "dist\MotorLocal\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
       - name: Publicar como artefacto de Actions
         uses: actions/upload-artifact@v4
         with:
@@ -99,7 +99,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Crear GitHub Release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
