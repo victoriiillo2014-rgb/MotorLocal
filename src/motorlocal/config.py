@@ -1,9 +1,30 @@
 from pathlib import Path
-import os
+import sys
+
+
 def data_root():
-    base=Path(os.environ.get("LOCALAPPDATA",Path.home())) if os.name=="nt" else Path.home()/".local/share"
-    return base/"MotorLocal"/"Datos"
+    """Mantiene todos los datos de usuario dentro de la carpeta de MotorLocal."""
+    if getattr(sys, "frozen", False):
+        app_dir = Path(sys.executable).resolve().parent
+    else:
+        # src/motorlocal/config.py -> raíz del repositorio durante desarrollo.
+        app_dir = Path(__file__).resolve().parents[2]
+    return app_dir / "Datos"
+
+
 def ensure_data_layout(root=None):
-    root=Path(root or data_root())
-    for p in ["BaseDatos/modulos","BibliotecaVisual/Originales","BibliotecaVisual/Miniaturas","BibliotecaVisual/Recortes/Pelo","BibliotecaVisual/Mascaras","BibliotecaVisual/Temporales","CopiasSeguridad","Configuracion"]: (root/p).mkdir(parents=True,exist_ok=True)
+    root = Path(root or data_root()).resolve()
+    folders = [
+        "BaseDatos/modulos",
+        "BibliotecaVisual/Originales",
+        "BibliotecaVisual/Miniaturas",
+        "BibliotecaVisual/Recortes/Pelo",
+        "BibliotecaVisual/Mascaras",
+        "BibliotecaVisual/Temporales",
+        "CopiasSeguridad",
+        "Configuracion",
+        "Actualizador",
+    ]
+    for folder in folders:
+        (root / folder).mkdir(parents=True, exist_ok=True)
     return root
