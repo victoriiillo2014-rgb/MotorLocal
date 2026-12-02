@@ -93,7 +93,8 @@ class ExamResultDialog(QDialog):
         instruction = QLabel(
             "AQUÍ PUEDES CORREGIR EL EXAMEN: en cada fila elige Correcto, "
             "Parcialmente correcto, Incorrecto o No identificado. "
-            "Escribe el valor correcto en la última columna."
+            "En «Valores acertados», desmarca lo que esté mal; en «Corrección», "
+            "escribe lo que debería haber dicho el motor."
         )
         instruction.setWordWrap(True)
         layout.addWidget(instruction)
@@ -117,22 +118,24 @@ class ExamResultDialog(QDialog):
                 field, value = line[2:].split(":", 1)
                 parsed[field.strip()] = value.strip()
 
-        self.table = QTableWidget(len(FIELDS), 4, self)
+        self.table = QTableWidget(len(FIELDS), 5, self)
         self.table.setHorizontalHeaderLabels([
-            "Característica", "Resultado del motor",
-            "Evaluación", "Corrección / valor final",
+            "Característica", "Resultado del motor", "Evaluación",
+            "Valores acertados", "Corrección / valor correcto",
         ])
         self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(True)
         self.table.setAlternatingRowColors(True)
-        self.table.setMinimumHeight(300)
+        self.table.setMinimumHeight(340)
+        self.table.setMinimumWidth(900)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
 
         self.status_boxes = {}
         self.correction_edits = {}
@@ -149,33 +152,35 @@ class ExamResultDialog(QDialog):
             self.status_boxes[field] = status
             self.table.setCellWidget(row, 2, status)
 
-            cell = QWidget()
-            cell_layout = QVBoxLayout(cell)
-            cell_layout.setContentsMargins(4, 2, 4, 2)
+            values_cell = QWidget()
+            values_layout = QHBoxLayout(values_cell)
+            values_layout.setContentsMargins(4, 2, 4, 2)
             tokens = split_predicted_values(predicted)
             checks = []
             if tokens and predicted.casefold() not in {
                 "no identificado", "no especificado", "no especificada"
             }:
-                values_row = QHBoxLayout()
-                values_row.addWidget(QLabel("Aciertos:"))
                 for token in tokens:
                     check = QCheckBox(token)
                     check.setChecked(True)
                     checks.append((token, check))
-                    values_row.addWidget(check)
-                values_row.addStretch(1)
-                cell_layout.addLayout(values_row)
+                    values_layout.addWidget(check)
+                values_layout.addStretch(1)
+            else:
+                values_layout.addWidget(QLabel("—"))
             self.value_checks[field] = checks
+            self.table.setCellWidget(row, 3, values_cell)
 
             correction = QLineEdit()
+            correction.setMinimumWidth(180)
             correction.setPlaceholderText(
-                "Escribe el valor correcto si hay que corregirlo"
+                "Escribe aquí la corrección"
             )
             self.correction_edits[field] = correction
-            cell_layout.addWidget(correction)
-            self.table.setCellWidget(row, 3, cell)
-            self.table.setRowHeight(row, 48)
+            self.table.setCellWidget(row, 4, correction)
+            # Dos líneas ya no compiten por una fila de 48 px: las casillas
+            # y el campo de texto ocupan columnas independientes.
+            self.table.setRowHeight(row, 58)
 
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
