@@ -29,7 +29,7 @@ class MaskCanvas(QWidget):
         self._selection_start = None
         self.selection = None
         self._undo = []
-        self.setMinimumSize(240, 180)
+        self.setMinimumSize(140, 100)
         self.setMouseTracking(True)
 
     def set_tool(self, tool):
