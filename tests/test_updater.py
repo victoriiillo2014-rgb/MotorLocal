@@ -12,7 +12,7 @@ def test_safe_path_normalizes_windows_manifest_separators():
 @pytest.mark.parametrize(
     "value",
     [
-        ".." + chr(92) + "outside.txt",
+        "../outside.txt",
         ".." + chr(92) + "outside.txt",
         "/absolute/file",
         "C:" + chr(92) + "Windows" + chr(92) + "system.ini",
