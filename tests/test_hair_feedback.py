@@ -91,3 +91,17 @@ def test_unconfirmed_or_unknown_only_feedback_does_not_create_learning_example()
     assert service.save_learning_example(
         "exam-3", "exam-crop-3.png", entries
     ) is None
+
+
+def test_unknown_prediction_is_never_saved_as_a_learning_label():
+    _db, service = _service()
+    entries = [{
+        "field_name": "Color",
+        "predicted_value": "No identificado",
+        "accepted_values": ["No identificado"],
+        "corrected_value": "No identificado",
+        "verdict": "correct",
+    }]
+    assert service.save_learning_example(
+        "exam-4", "exam-crop-4.png", entries
+    ) is None
