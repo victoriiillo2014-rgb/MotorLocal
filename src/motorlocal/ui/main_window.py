@@ -423,14 +423,14 @@ class MainWindow(QMainWindow):
                     saved = self.hair.save_exam_feedback(
                         dialog.exam_id, dialog.crop_path, dialog.feedback_entries
                     )
-                    learning_id = None
-                    if dialog.use_learning_example.isChecked():
-                        learning_id = self.hair.save_learning_example(
-                            dialog.exam_id, dialog.crop_path, dialog.feedback_entries
-                        )
+                    learning_id = self.hair.save_learning_example(
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                    )
                     message = f"Se han guardado {saved} correcciones confirmadas."
                     if learning_id:
-                        message += "\nEl recorte corregido también se ha añadido como ejemplo para futuros exámenes."
+                        message += "\nEl recorte se ha añadido como un ejemplo nuevo a la base de aprendizaje. Los ejemplos anteriores se conservan."
+                    else:
+                        message += "\nNo había características confirmadas suficientes para crear un ejemplo de aprendizaje."
                     self.load()
                     QMessageBox.information(self, "Aprendizaje guardado", message)
                 except Exception as exc:
