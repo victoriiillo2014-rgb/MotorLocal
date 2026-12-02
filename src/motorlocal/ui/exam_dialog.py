@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from motorlocal.ui.window_utils import center_dialog_on_parent
 from motorlocal.core.hair_exam import run_local_hair_exam
 from motorlocal.core.catalog_loader import load_catalog
-from motorlocal.core.hair_rules import FIELDS, PARENT_OPTIONS, normalize_attributes, is_field_applicable
+from motorlocal.core.hair_rules import FIELDS, PARENT_OPTIONS, normalize_attributes, is_field_applicable, filtered_options
 
 
 class ExamWorker(QThread):
@@ -176,7 +176,8 @@ class ExamResultDialog(QDialog):
         for field_name, filename in CATALOG_FILES.items():
             try:
                 catalog = load_catalog(catalog_dir / filename)
-                catalogs[field_name] = [item["label"] for item in catalog["items"]]
+                options = [item["label"] for item in catalog["items"]]
+                catalogs[field_name] = filtered_options(field_name, options, {})
             except Exception:
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
