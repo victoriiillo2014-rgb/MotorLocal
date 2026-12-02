@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from motorlocal.ui.window_utils import center_dialog_on_parent
 from motorlocal.core.hair_exam import run_local_hair_exam
 from motorlocal.core.catalog_loader import load_catalog
+from motorlocal.core.hair_rules import FIELDS, PARENT_OPTIONS, normalize_attributes, is_field_applicable
 
 
 class ExamWorker(QThread):
@@ -52,11 +53,6 @@ def split_predicted_values(value: str) -> list[str]:
     return [part.strip() for part in parts if part.strip()]
 
 
-FIELDS = [
-    "Color", "Longitud", "Textura", "Flequillo", "Peinado", "Corte",
-    "Recogido", "Coleta", "Trenza", "Moño", "Capas y degradados",
-    "Partición", "Peluca o extensión", "Accesorios", "Volumen", "Acabado",
-]
 STATUS_LABELS = {
     "Pendiente": None,
     "Correcto": "correct",
@@ -69,17 +65,17 @@ CATALOG_FILES = {
     "Color": "colores.json",
     "Longitud": "longitudes.json",
     "Textura": "texturas.json",
-    "Flequillo": "flequillos.json",
+    "Tipo de flequillo": "flequillos.json",
     "Peinado": "peinados.json",
     "Corte": "cortes.json",
     "Recogido": "recogidos.json",
     "Coleta": "coletas.json",
     "Trenza": "trenzas.json",
     "Moño": "monos.json",
-    "Capas y degradados": "capas_y_degradados.json",
+    "Tipo de capas y degradados": "capas_y_degradados.json",
     "Partición": "particiones.json",
     "Peluca o extensión": "pelucas_y_extensiones.json",
-    "Accesorios": "accesorios.json",
+    "Tipo de accesorio": "accesorios.json",
 }
 
 
@@ -151,6 +147,7 @@ class ExamResultDialog(QDialog):
             if line.startswith("• ") and ":" in line:
                 field, value = line[2:].split(":", 1)
                 parsed[field.strip()] = value.strip()
+        parsed = normalize_attributes(parsed)
 
         self.table = QTableWidget(len(FIELDS), 5, self)
         self.table.setHorizontalHeaderLabels([
@@ -182,6 +179,7 @@ class ExamResultDialog(QDialog):
                 catalogs[field_name] = [item["label"] for item in catalog["items"]]
             except Exception:
                 catalogs[field_name] = []
+        catalogs.update(PARENT_OPTIONS)
         volume_catalog = load_catalog(catalog_dir / "volumen_y_acabados.json")
         volume_labels = [item["label"] for item in volume_catalog["items"]]
         catalogs["Volumen"] = [v for v in volume_labels if v in {"Bajo", "Medio", "Alto", "Muy alto"}]
@@ -251,6 +249,22 @@ class ExamResultDialog(QDialog):
 
             correction.currentIndexChanged.connect(correction_selected)
 
+        def update_dependent_rows(*_args):
+            effective = {}
+            for field_name in FIELDS:
+                predicted_value = parsed.get(field_name, "No identificado")
+                correction_box = self.correction_boxes[field_name]
+                effective[field_name] = correction_box.currentData() or predicted_value
+            for row_index, field_name in enumerate(FIELDS):
+                self.table.setRowHidden(
+                    row_index, not is_field_applicable(field_name, effective)
+                )
+
+        for field_name, correction_box in self.correction_boxes.items():
+            if field_name in PARENT_OPTIONS or field_name == "Peinado":
+                correction_box.currentIndexChanged.connect(update_dependent_rows)
+        update_dependent_rows()
+
         # La tabla conserva columnas legibles y activa su propia barra horizontal
         # en pantallas estrechas; la ventana completa sigue pudiendo reducirse.
         table_scroll = QScrollArea(self)
@@ -282,6 +296,8 @@ class ExamResultDialog(QDialog):
     def _collect_and_accept(self):
         entries = []
         for field in FIELDS:
+            if self.table.isRowHidden(FIELDS.index(field)):
+                continue
             label = self.status_boxes[field].currentText()
             verdict = STATUS_LABELS[label]
             if verdict is None:
