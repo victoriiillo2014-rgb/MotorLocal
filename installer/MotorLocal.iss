@@ -12,6 +12,7 @@ ArchitecturesInstallIn64BitMode=x64
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\src\motorlocal\assets\motorlocal.ico
 PrivilegesRequired=admin
 [Files]
 Source: "..\dist\MotorLocal\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
