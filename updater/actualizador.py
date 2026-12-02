@@ -15,8 +15,24 @@ def updater_home():
 
 
 DEFAULT_STATE_DIR = updater_home() / "Datos" / "Actualizador"
-PRESERVE = {"Datos", "data", "datos", "BaseDatos", "BibliotecaVisual", "CopiasSeguridad", "Configuracion", "logs", "backups", "motor_central.db", "pelo.db"}
+PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
+PRESERVE_FILES = {"motor_central.db", "pelo.db"}
 SKIP_SEARCH = {".git", "cambiador", "datos", "bibliotecavisual", "copiasseguridad", "__pycache__"}
+
+
+def is_protected_path(value):
+    """Protege datos propios de la instalación, no carpetas data de dependencias."""
+    if not isinstance(value, str) or not value or chr(0) in value:
+        return False
+    normalized = value.replace(chr(92), "/")
+    parts = PurePosixPath(normalized).parts
+    if not parts:
+        return False
+    # Solo se protegen directorios de datos en la raíz de la distribución.
+    if parts[0].casefold() in PRESERVE_ROOTS:
+        return True
+    # Las bases de datos del motor también quedan protegidas por nombre.
+    return any(part.casefold() in PRESERVE_FILES for part in parts)
 
 
 def digest(path):
@@ -40,8 +56,7 @@ def safe_path(value):
         or ":" in p.parts[0]
     ):
         raise RuntimeError("Ruta no válida en el manifiesto: " + value)
-    protected = {item.casefold() for item in PRESERVE}
-    if any(part.casefold() in protected for part in p.parts):
+    if is_protected_path(value):
         raise RuntimeError("El manifiesto intenta modificar datos protegidos: " + value)
     return Path(*p.parts)
 

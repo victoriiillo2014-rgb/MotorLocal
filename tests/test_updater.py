@@ -51,3 +51,19 @@ def test_find_motor_executable_reports_ambiguous_installations(tmp_path):
 
     with pytest.raises(RuntimeError, match="más de un MotorLocal.exe"):
         find_motor_executable(tmp_path)
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "_internal/numpy/lib/tests/data/sample.npy",
+        "_internal/numpy/random/tests/data/sample.csv",
+        "_internal/numpy.libs/libopenblas.dll",
+    ],
+)
+def test_safe_path_allows_numpy_dependency_paths(value):
+    assert safe_path(value) == Path(value)
+
+
+def test_safe_path_still_protects_root_data_directory():
+    with pytest.raises(RuntimeError, match="datos protegidos"):
+        safe_path("data/user-file.db")
