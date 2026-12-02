@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import *
@@ -30,7 +31,8 @@ class MainWindow(QMainWindow):
         self.btn = QPushButton("Importar fotografías")
         self.classify = QPushButton("Editar máscara / Clasificar Pelo")
         self.refresh = QPushButton("Actualizar")
-        for button in (self.btn, self.classify, self.refresh):
+        self.reset_test_data = QPushButton("Reiniciar datos de prueba")
+        for button in (self.btn, self.classify, self.refresh, self.reset_test_data):
             bar.addWidget(button)
         lay.addLayout(bar)
 
@@ -49,6 +51,7 @@ class MainWindow(QMainWindow):
         self.refresh.clicked.connect(self.load)
         self.list.currentItemChanged.connect(self.show_image)
         self.classify.clicked.connect(self.classify_image)
+        self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.load()
 
     def load(self):
@@ -196,6 +199,49 @@ class MainWindow(QMainWindow):
                 self, "Guardado",
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
                 + editor.saved_paths["mask"] + "\n" + editor.saved_paths["crop"]
+            )
+
+    def reset_test_data_for_testing(self):
+        answer = QMessageBox.warning(
+            self,
+            "Reiniciar datos de prueba",
+            "La biblioteca volverá a quedar vacía, como al iniciar el programa.\n\n"
+            "Se eliminarán de MotorLocal las fotografías importadas (copias internas), "
+            "miniaturas, máscaras, recortes y bases de datos de módulos. "
+            "No se borrarán los archivos originales que tengas en otras carpetas, "
+            "ni los catálogos del programa.\n\n¿Quieres continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            self.dbs.close()
+            # Solo se eliminan los datos que la aplicación guarda en su propio directorio.
+            for folder in (self.root / "BaseDatos", self.root / "BibliotecaVisual"):
+                if folder.exists():
+                    shutil.rmtree(folder)
+
+            self.root = ensure_data_layout(self.root)
+            self.dbs = DatabaseManager(self.root)
+            self.central = self.dbs.central()
+            self.importer = ImageImporter(self.root, self.central)
+            self.library = VisualLibrary(self.root, self.central)
+            self.hair = None
+            self.load()
+            self.preview.clear()
+            self.preview.setText("Selecciona una imagen")
+            QMessageBox.information(
+                self,
+                "Datos reiniciados",
+                "MotorLocal está limpio y listo para empezar una nueva prueba.",
+            )
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                "No se pudo reiniciar",
+                f"Hubo un problema al limpiar los datos:\n{exc}",
             )
 
     def closeEvent(self, event):
