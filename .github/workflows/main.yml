@@ -59,16 +59,21 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
-      - name: Recuperar metadatos del actualizador ya publicado
+      - name: Recuperar metadatos del actualizador anterior para compatibilidad
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "dist" | Out-Null
           Invoke-WebRequest -Uri "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/manifest.json" -OutFile "dist\previous-manifest.json"
           $previous = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
-          if (!$previous.updater -or !$previous.updater.commit -or !$previous.updater.sha256) { throw "No se pudieron recuperar los metadatos del actualizador existente." }
-          # El actualizador que ya tienen los usuarios se compiló con este commit.
-          # Mantenerlo evita que intente descargarse y sustituirse a sí mismo.
+          if (!$previous.updater -or !$previous.updater.commit -or !$previous.updater.sha256) { throw "No se pudieron recuperar los metadatos del actualizador anterior." }
           $previous.updater.commit = "1676feb63c116f606f2b248a17c0f268ff869eb8"
+      - name: Compilar nuevo actualizador independiente
+        shell: pwsh
+        run: |
+          (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MotorLocal-Actualizador --distpath 'dist\updater' updater\actualizador.py
+          New-Item -ItemType Directory -Force 'dist\MotorLocal\Actualizador' | Out-Null
+          Copy-Item 'dist\updater\MotorLocal-Actualizador.exe' 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
@@ -76,7 +81,7 @@ jobs:
           $files = @()
           Get-ChildItem $root -File -Recurse | Where-Object {
             $rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
-            $rel -notin @("manifest.json", "Actualizador/MotorLocal-Actualizador.exe")
+            $rel -ne "manifest.json"
           } | ForEach-Object {
             $relative = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
             $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
@@ -95,10 +100,12 @@ jobs:
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
           $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
+          $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
+            updater = $previousManifest.updater
             package = @{
               url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
               sha256 = $zipHash
@@ -174,3 +181,4 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
+            dist/updater/MotorLocal-Actualizador.exe
