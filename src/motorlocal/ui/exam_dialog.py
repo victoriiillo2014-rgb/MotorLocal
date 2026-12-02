@@ -91,11 +91,10 @@ class ExamResultDialog(QDialog):
         self.setWindowTitle("MotorLocal · Resultado y aprendizaje del examen")
         screen = (parent.screen() if parent else None) or QApplication.primaryScreen()
         available = screen.availableGeometry() if screen else None
-        width = min(1180, available.width() - 24) if available else 1100
-        height = min(760, available.height() - 24) if available else 700
-        width, height = max(460, width), max(340, height)
+        width = min(1180, available.width()) if available else 1100
+        height = min(760, available.height()) if available else 700
         self.resize(width, height)
-        self.setMinimumSize(min(500, width), min(360, height))
+        self.setMinimumSize(min(380, width), min(300, height))
         self.exam_id = exam_id
         self.crop_path = crop_path
         self.feedback_entries = []
