@@ -64,11 +64,55 @@ class MainWindow(QMainWindow):
 
     def load(self):
         self.list.clear()
+        classified = {}
+        try:
+            hair_db = self.dbs.module("pelo")
+            if self.hair is None:
+                self.hair = HairService(hair_db)
+            status_rows = hair_db.execute(
+                """
+                SELECT hr.image_id,
+                       COUNT(DISTINCT hr.reference_id) AS reference_count,
+                       COUNT(DISTINCT hf.feedback_id) AS feedback_count
+                FROM hair_references hr
+                LEFT JOIN hair_exam_feedback hf ON hf.reference_id = hr.reference_id
+                GROUP BY hr.image_id
+                """
+            ).fetchall()
+            classified = {
+                row["image_id"]: (
+                    int(row["reference_count"] or 0),
+                    int(row["feedback_count"] or 0),
+                )
+                for row in status_rows
+            }
+        except Exception as exc:
+            self.status.setText(f"No se pudo consultar el aprendizaje de Pelo: {exc}")
+
         for row in self.library.list_images():
-            item = QListWidgetItem(f"{row['original_name']} ({row['width']}×{row['height']})")
-            item.setData(Qt.ItemDataRole.UserRole, row["image_id"])
+            image_id = row["image_id"]
+            reference_count, feedback_count = classified.get(image_id, (0, 0))
+            if reference_count:
+                mark = "✓ Clasificada"
+                if feedback_count:
+                    mark += " · 🧠 Aprendizaje confirmado"
+            else:
+                mark = "○ Pendiente de clasificar"
+            item = QListWidgetItem(
+                f"{mark}  |  {row['original_name']} ({row['width']}×{row['height']})"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, image_id)
+            item.setToolTip(
+                "Tiene una o más fichas de Pelo clasificadas."
+                if reference_count else
+                "Está importada, pero todavía no tiene una ficha de Pelo."
+            )
             self.list.addItem(item)
-        self.status.setText(f"{self.list.count()} imágenes · {self.root}")
+        self.status.setText(
+            f"{self.list.count()} imágenes · ✓ Clasificadas: "
+            f"{sum(1 for count, _ in classified.values() if count)} · "
+            f"Pendientes: {sum(1 for row in self.library.list_images() if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
+        )
 
     def import_images(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -246,6 +290,7 @@ class MainWindow(QMainWindow):
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
             self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
+            self.load()
             QMessageBox.information(
                 self, "Guardado",
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
@@ -277,7 +322,7 @@ class MainWindow(QMainWindow):
             # Solo se comparan recortes de cabello guardados. Las fichas antiguas
             # sin crop_path no se consideran evidencia válida.
             hair_rows = hair_db.execute(
-                "SELECT attributes_json, crop_path FROM hair_references "
+                "SELECT reference_id, attributes_json, crop_path FROM hair_references "
                 "WHERE crop_path IS NOT NULL AND crop_path != ''"
             ).fetchall()
             references = []
@@ -291,6 +336,7 @@ class MainWindow(QMainWindow):
                     continue
                 if crop_path.is_file() and isinstance(attributes, dict):
                     references.append({
+                        "reference_id": row["reference_id"],
                         "path": str(crop_path),
                         "attributes": attributes,
                     })
@@ -312,6 +358,8 @@ class MainWindow(QMainWindow):
         self.exam_worker = ExamWorker(
             str(analysis_path), references, self, display_path=image_path
         )
+        self.exam_worker.exam_id = exam_id
+        self.exam_worker.crop_path = str(analysis_path)
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
@@ -319,8 +367,33 @@ class MainWindow(QMainWindow):
 
     def show_vision_exam_result(self, result):
         if self.exam_worker is not None:
-            dialog = ExamResultDialog(self.exam_worker.display_path, result, self)
-            dialog.exec()
+            dialog = ExamResultDialog(
+                self.exam_worker.display_path,
+                result,
+                self,
+                exam_id=self.exam_worker.exam_id,
+                crop_path=self.exam_worker.crop_path,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted and dialog.feedback_entries:
+                try:
+                    if self.hair is None:
+                        self.hair = HairService(self.dbs.module("pelo"))
+                    saved = self.hair.save_exam_feedback(
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                    )
+                    learning_id = None
+                    if dialog.use_learning_example.isChecked():
+                        learning_id = self.hair.save_learning_example(
+                            dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                        )
+                    message = f"Se han guardado {saved} correcciones confirmadas."
+                    if learning_id:
+                        message += "\\nEl recorte corregido también se ha añadido como ejemplo para futuros exámenes."
+                    QMessageBox.information(self, "Aprendizaje guardado", message)
+                except Exception as exc:
+                    QMessageBox.critical(
+                        self, "No se pudieron guardar las correcciones", str(exc)
+                    )
 
     def show_vision_exam_error(self, message):
         QMessageBox.critical(self, "No se pudo completar el examen", message)
