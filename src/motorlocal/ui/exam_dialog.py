@@ -199,7 +199,9 @@ class ExamResultDialog(QDialog):
             correction.setMinimumWidth(180)
             correction.addItem("— Selecciona el valor correcto —", "")
             correction.addItems(catalogs.get(field, []))
-            correction.setEnabled(False)
+            # El selector está disponible desde que aparece el resultado.
+            # Elegir una corrección marca automáticamente el campo como
+            # incorrecto, sin tener que cambiar primero otro desplegable.
             self.correction_boxes[field] = correction
             self.table.setCellWidget(row, 4, correction)
             # Dos líneas ya no compiten por una fila de 48 px: las casillas
@@ -213,12 +215,19 @@ class ExamResultDialog(QDialog):
                         check.setChecked(False)
                     elif label == "Correcto":
                         check.setChecked(True)
-                self.correction_boxes[field_name].setEnabled(
-                    label in {"Parcialmente correcto", "Incorrecto"}
-                )
+                # El selector permanece disponible en todo momento.
                 if label == "Correcto":
                     self.correction_boxes[field_name].setCurrentIndex(0)
             status.currentTextChanged.connect(update_checks)
+
+            def correction_selected(index, field_name=field):
+                if (
+                    index > 0
+                    and self.status_boxes[field_name].currentText() == "Pendiente"
+                ):
+                    self.status_boxes[field_name].setCurrentText("Incorrecto")
+
+            correction.currentIndexChanged.connect(correction_selected)
 
         layout.addWidget(self.table, 1)
         buttons = QDialogButtonBox(
