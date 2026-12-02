@@ -109,7 +109,7 @@ jobs:
             }
             updater = @{
               version = "0.1.1"
-              commit = "\${{ github.sha }}"
+              commit = "${{ github.sha }}"
               sha256 = $updaterHash
               size = [int64]$updaterZip.Length
               url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador-portable.zip"
