@@ -247,6 +247,8 @@ class ExamResultDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         center_dialog_on_parent(self, parent)
+        # El resultado del examen se abre maximizado para que no se oculten columnas.
+        self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def _collect_and_accept(self):
         entries = []

@@ -206,6 +206,8 @@ class HairMaskEditor(QDialog):
         actions.addWidget(save)
         layout.addLayout(actions)
         center_dialog_on_parent(self, parent)
+        # El área de la fotografía y todos los controles quedan visibles al abrir.
+        self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def clear_selection(self):
         self.canvas._snapshot()
