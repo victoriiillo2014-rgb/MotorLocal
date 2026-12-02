@@ -2,14 +2,16 @@ import hashlib, json, os, shutil, subprocess, time, urllib.request
 from pathlib import Path, PurePosixPath
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-import threading, tempfile
+import threading, tempfile, sys
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
 APP_NAME = "MotorLocal.exe"
-STATE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MotorLocal" / "Actualizador"
-STATE_FILE = STATE_DIR / "config.json"
-INSTALLED_MANIFEST = STATE_DIR / "install-manifest.json"
+def updater_home():
+    here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+    return here.parent if here.name.casefold() == "actualizador" else here
+
+DEFAULT_STATE_DIR = updater_home() / "Datos" / "Actualizador"
 PRESERVE = {"Datos", "data", "datos", "BaseDatos", "BibliotecaVisual", "CopiasSeguridad", "Configuracion", "logs", "backups", "motor_central.db", "pelo.db"}
 
 def digest(path):
@@ -43,22 +45,25 @@ class Updater:
         ttk.Label(root, text="Solo descarga archivos nuevos o modificados. Tus datos se conservan.").pack(pady=8)
 
     def load_path(self):
-        try: return json.loads(STATE_FILE.read_text(encoding="utf-8")).get("exe_path", "")
+        try: return json.loads((DEFAULT_STATE_DIR / "config.json").read_text(encoding="utf-8")).get("exe_path", "")
         except Exception: return ""
 
     def choose(self):
         p = filedialog.askopenfilename(title="Selecciona MotorLocal.exe", filetypes=[("MotorLocal", "MotorLocal.exe"), ("Ejecutables", "*.exe")])
         if p:
-            self.exe.set(p); STATE_DIR.mkdir(parents=True, exist_ok=True)
-            STATE_FILE.write_text(json.dumps({"exe_path": p}, indent=2), encoding="utf-8")
+            self.exe.set(p)
+            state_dir = p.parent / "Datos" / "Actualizador"
+            state_dir.mkdir(parents=True, exist_ok=True)
+            (state_dir / "config.json").write_text(json.dumps({"exe_path": p}, indent=2), encoding="utf-8")
 
     def start(self):
         p = Path(self.exe.get())
         if not p.is_file() or p.name.lower() != APP_NAME.lower():
             messagebox.showwarning("Ubicación necesaria", "Selecciona el archivo MotorLocal.exe correcto."); return
         if not messagebox.askyesno("Actualizar MotorLocal", "Se compararán los archivos con GitHub y solo se descargarán los nuevos o modificados. MotorLocal se cerrará durante la instalación. ¿Continuar?"): return
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        STATE_FILE.write_text(json.dumps({"exe_path": str(p.resolve())}, indent=2), encoding="utf-8")
+        state_dir = p.resolve().parent / "Datos" / "Actualizador"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / "config.json").write_text(json.dumps({"exe_path": str(p.resolve())}, indent=2), encoding="utf-8")
         self.button.configure(state="disabled")
         threading.Thread(target=self.update, daemon=True).start()
 
@@ -66,6 +71,8 @@ class Updater:
 
     def update(self):
         target = Path(self.exe.get()).resolve().parent
+        state_dir = target / "Datos" / "Actualizador"
+        installed_manifest = state_dir / "install-manifest.json"
         try:
             self.status_text("Consultando el manifiesto de GitHub…")
             req = urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "MotorLocal-Updater", "Cache-Control": "no-cache"})
@@ -76,7 +83,7 @@ class Updater:
                 rel = safe_path(item["path"]); sha = item["sha256"].lower()
                 if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha): raise RuntimeError("Huella SHA-256 no válida.")
                 remote[rel.as_posix()] = (rel, sha)
-            try: previous = json.loads(INSTALLED_MANIFEST.read_text(encoding="utf-8")).get("files", {})
+            try: previous = json.loads(installed_manifest.read_text(encoding="utf-8")).get("files", {})
             except Exception: previous = {}
             changed = [(n, p, h) for n, (p, h) in remote.items() if not (target / p).is_file() or digest(target / p) != h]
             removed = []
@@ -90,7 +97,7 @@ class Updater:
             try: subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"], capture_output=True, timeout=20)
             except Exception: pass
             time.sleep(1)
-            backup = STATE_DIR / ("respaldo-" + time.strftime("%Y%m%d-%H%M%S")); backup.mkdir(parents=True, exist_ok=True)
+            backup = state_dir / ("respaldo-" + time.strftime("%Y%m%d-%H%M%S")); backup.mkdir(parents=True, exist_ok=True)
             stage = Path(tempfile.mkdtemp(prefix="motorlocal-incremental-"))
             applied = []
             try:
@@ -112,7 +119,7 @@ class Updater:
                         local = target / rel; local.parent.mkdir(parents=True, exist_ok=True)
                         os.replace(stage / rel, local); applied.append(local)
                     for name, local in removed: local.unlink(missing_ok=True)
-                    INSTALLED_MANIFEST.write_text(json.dumps({"commit": manifest["commit"], "version": manifest.get("version", manifest["commit"][:12]), "files": {n: h for n, (_, h) in remote.items()}}, indent=2), encoding="utf-8")
+                    installed_manifest.write_text(json.dumps({"commit": manifest["commit"], "version": manifest.get("version", manifest["commit"][:12]), "files": {n: h for n, (_, h) in remote.items()}}, indent=2), encoding="utf-8")
                 except Exception:
                     for local in reversed(applied):
                         saved = backup / local.relative_to(target)
