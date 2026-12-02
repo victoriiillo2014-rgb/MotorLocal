@@ -81,6 +81,8 @@ class MainWindow(QMainWindow):
         self.exam_button.clicked.connect(self.run_local_exam)
         self.load()
         fit_and_center_window(self, 960, 620)
+        # La ventana principal ocupa desde el inicio toda el área útil del monitor.
+        self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def load(self):
         self.list.clear()
@@ -335,6 +337,8 @@ class MainWindow(QMainWindow):
         buttons.rejected.connect(dialog.reject)
         dialog_layout.addWidget(buttons)
         center_dialog_on_parent(dialog, self)
+        # Mostrar el formulario completo aprovechando toda la pantalla.
+        dialog.setWindowState(dialog.windowState() | Qt.WindowState.WindowMaximized)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             attrs = {}
