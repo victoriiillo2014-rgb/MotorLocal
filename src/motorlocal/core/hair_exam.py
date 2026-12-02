@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps, ImageFilter
 
+from motorlocal.core.hair_rules import FIELDS, normalize_attributes
+
 
 class LocalExamError(RuntimeError):
     """Error legible al realizar el examen local."""
@@ -138,11 +140,8 @@ def exam_from_references(
 
     scored.sort(key=lambda item: item[0], reverse=True)
     best_score, best_attrs, best_reference_id = scored[0]
-    fields = [
-        "Color", "Longitud", "Textura", "Flequillo", "Peinado", "Corte",
-        "Recogido", "Coleta", "Trenza", "Moño", "Capas y degradados",
-        "Partición", "Peluca o extensión", "Accesorios", "Volumen", "Acabado",
-    ]
+    best_attrs = normalize_attributes(best_attrs)
+    fields = FIELDS
     unknown = "No identificado"
 
     if best_score < min_score:
@@ -160,7 +159,7 @@ def exam_from_references(
     # para detectar contradicciones entre referencias casi igual de próximas;
     # nunca se usan para rellenar campos que falten en la ficha principal.
     close_references = [
-        attrs for score, attrs, _reference_id in scored[1:max(2, top_k)]
+        normalize_attributes(attrs) for score, attrs, _reference_id in scored[1:max(2, top_k)]
         if best_score - score < MIN_ATTRIBUTE_MARGIN
     ]
     lines = [

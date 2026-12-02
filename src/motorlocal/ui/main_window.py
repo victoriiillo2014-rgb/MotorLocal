@@ -13,6 +13,7 @@ from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
+from motorlocal.core.hair_rules import PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
@@ -55,6 +56,9 @@ class MainWindow(QMainWindow):
         split.addWidget(self.list)
         split.addWidget(self.preview)
         lay.addWidget(split)
+        self.delete_image_button = QPushButton("Borrar imagen seleccionada")
+        self.delete_image_button.setEnabled(False)
+        lay.addWidget(self.delete_image_button)
         self.status = QLabel(str(self.root))
         lay.addWidget(self.status)
         if BUILD_TIMESTAMP:
@@ -76,6 +80,10 @@ class MainWindow(QMainWindow):
         self.btn.clicked.connect(self.import_images)
         self.refresh.clicked.connect(self.load)
         self.list.currentItemChanged.connect(self.show_image)
+        self.list.currentItemChanged.connect(
+            lambda item, _previous=None: self.delete_image_button.setEnabled(item is not None)
+        )
+        self.delete_image_button.clicked.connect(self.delete_selected_image)
         self.classify.clicked.connect(self.classify_image)
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.exam_button.clicked.connect(self.run_local_exam)
@@ -136,6 +144,69 @@ class MainWindow(QMainWindow):
             f"{sum(1 for count, _ in classified.values() if count)} · "
             f"Pendientes de revisar: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
         )
+
+    def delete_selected_image(self):
+        item = self.list.currentItem()
+        if item is None:
+            return
+        image_id = item.data(Qt.ItemDataRole.UserRole)
+        answer = QMessageBox.warning(
+            self, "Borrar imagen importada",
+            "Se eliminará esta imagen de la biblioteca de MotorLocal, junto con su miniatura, "
+            "máscaras, recortes y ficha de Pelo asociada. No se tocará el archivo original "
+            "que tengas fuera de MotorLocal ni las demás imágenes.\n\n¿Quieres continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            hair_db = self.dbs.module("pelo")
+            refs = hair_db.execute(
+                "SELECT reference_id, mask_path, crop_path FROM hair_references WHERE image_id=?",
+                (image_id,),
+            ).fetchall()
+            reference_ids = [row["reference_id"] for row in refs]
+            targets = []
+            image_row = self.central.execute(
+                "SELECT relative_path FROM images WHERE image_id=?", (image_id,)
+            ).fetchone()
+            if image_row:
+                targets.append(self.root / image_row["relative_path"])
+            targets.append(self.library.thumbnail(image_id))
+            for row in refs:
+                for key in ("mask_path", "crop_path"):
+                    if row[key]:
+                        path_value = Path(row[key])
+                        targets.append(path_value if path_value.is_absolute() else self.root / path_value)
+
+            # Primero se eliminan registros propios de esta imagen; los ejemplos
+            # creados por exámenes (image_id exam_...) y sus recortes se conservan.
+            if reference_ids:
+                placeholders = ",".join("?" for _ in reference_ids)
+                hair_db.execute(
+                    f"DELETE FROM hair_exam_feedback WHERE reference_id IN ({placeholders})",
+                    reference_ids,
+                )
+            hair_db.execute("DELETE FROM hair_references WHERE image_id=?", (image_id,))
+            hair_db.commit()
+            self.central.execute("DELETE FROM images WHERE image_id=?", (image_id,))
+            self.central.commit()
+
+            root_resolved = self.root.resolve()
+            for target in targets:
+                try:
+                    resolved = target.resolve()
+                    if resolved.is_file() and resolved.is_relative_to(root_resolved):
+                        resolved.unlink()
+                except (OSError, RuntimeError):
+                    continue
+            self.load()
+            self.preview.clear()
+            self.preview.setText("Selecciona una imagen")
+            QMessageBox.information(self, "Imagen eliminada", "La imagen y sus datos internos asociados se han eliminado.")
+        except Exception as exc:
+            QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -240,22 +311,26 @@ class MainWindow(QMainWindow):
         fields = {}
         custom_fields = {}
         cards = []
+        cards_by_field = {}
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
         field_catalogs = [
             ("Color", "colores.json"),
             ("Longitud", "longitudes.json"),
             ("Textura", "texturas.json"),
-            ("Flequillo", "flequillos.json"),
+            ("Flequillo", None),
+            ("Tipo de flequillo", "flequillos.json"),
             ("Peinado", "peinados.json"),
             ("Corte", "cortes.json"),
             ("Recogido", "recogidos.json"),
             ("Coleta", "coletas.json"),
             ("Trenza", "trenzas.json"),
             ("Moño", "monos.json"),
-            ("Capas y degradados", "capas_y_degradados.json"),
+            ("Capas y degradados", None),
+            ("Tipo de capas y degradados", "capas_y_degradados.json"),
             ("Partición", "particiones.json"),
             ("Peluca o extensión", "pelucas_y_extensiones.json"),
-            ("Accesorios", "accesorios.json"),
+            ("Accesorios", None),
+            ("Tipo de accesorio", "accesorios.json"),
         ]
 
         def add_field_card(field_name, combo, custom=None):
@@ -279,10 +354,17 @@ class MainWindow(QMainWindow):
 
         try:
             for field_name, filename in field_catalogs:
-                catalog = load_catalog(catalog_dir / filename)
                 combo = QComboBox()
                 combo.addItem("No especificado")
-                combo.addItems([item["label"] for item in catalog["items"]])
+                if filename is None:
+                    combo.addItems(PARENT_OPTIONS[field_name])
+                else:
+                    catalog = load_catalog(catalog_dir / filename)
+                    options = [item["label"] for item in catalog["items"]]
+                    options = filtered_options(field_name, options, {})
+                    if field_name == "Peinado":
+                        options.extend(["Coleta", "Trenza", "Moño"])
+                    combo.addItems(options)
                 custom = QLineEdit()
                 custom.setPlaceholderText("Valor personalizado")
                 custom.setVisible(False)
@@ -293,7 +375,9 @@ class MainWindow(QMainWindow):
                 )
                 fields[field_name] = combo
                 custom_fields[field_name] = custom
-                cards.append(add_field_card(field_name, combo, custom))
+                card = add_field_card(field_name, combo, custom)
+                cards.append(card)
+                cards_by_field[field_name] = card
         except CatalogError as exc:
             QMessageBox.critical(self, "Error de catálogo", str(exc))
             return
@@ -306,7 +390,20 @@ class MainWindow(QMainWindow):
             combo = QComboBox()
             combo.addItems(values)
             fields[field_name] = combo
-            cards.append(add_field_card(field_name, combo))
+            card = add_field_card(field_name, combo)
+            cards.append(card)
+            cards_by_field[field_name] = card
+
+        def update_category_visibility(*_args):
+            current = {name: combo.currentText() for name, combo in fields.items()
+                       if combo.currentIndex() > 0}
+            for name, card in cards_by_field.items():
+                card.setVisible(is_field_applicable(name, current))
+
+        for name, combo in fields.items():
+            if name in {"Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
+                combo.currentTextChanged.connect(update_category_visibility)
+        update_category_visibility()
 
         # Dos columnas para mantener controles legibles en pantallas estrechas.
         # El formulario queda dentro del desplazamiento vertical, sin ocultar acciones.
@@ -359,6 +456,7 @@ class MainWindow(QMainWindow):
                 return
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
+            attrs = normalize_attributes(attrs)
             self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
             self.load()
             QMessageBox.information(
@@ -438,8 +536,10 @@ class MainWindow(QMainWindow):
 
     def show_vision_exam_result(self, result):
         if self.exam_worker is not None:
+            # La pantalla de resultados muestra el mismo recorte de pelo
+            # que comparó el motor y que se guardará como ejemplo aprendido.
             dialog = ExamResultDialog(
-                self.exam_worker.display_path,
+                self.exam_worker.crop_path,
                 result,
                 self,
                 exam_id=self.exam_worker.exam_id,

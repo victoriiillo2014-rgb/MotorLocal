@@ -1,6 +1,8 @@
 import json
 from uuid import uuid4
 
+from motorlocal.core.hair_rules import normalize_attributes
+
 
 class HairService:
     def __init__(self, db):
@@ -33,6 +35,9 @@ class HairService:
         self.db.commit()
 
     def save(self, image_id, attributes, notes="", mask_path=None, crop_path=None):
+        attributes = normalize_attributes(attributes)
+        if not attributes:
+            raise ValueError("No hay características coherentes para guardar.")
         reference_id = uuid4().hex
         self.db.execute(
             "INSERT INTO hair_references(reference_id,image_id,attributes_json,notes,mask_path,crop_path) "
@@ -115,6 +120,7 @@ class HairService:
                 "no especificado", "no especificada",
             }:
                 attributes[entry["field_name"]] = predicted
+        attributes = normalize_attributes(attributes)
         if not attributes:
             return None
         return self.save(
