@@ -44,11 +44,11 @@ def is_field_applicable(field, attributes):
             else _has(attrs.get(parent), "con accesorios")
         )
     if field == "Coleta":
-        return _has(attrs.get("Peinado"), "coleta", "recog")
+        return _has(attrs.get("Peinado"), "coleta") or bool(attrs.get("Coleta"))
     if field == "Trenza":
-        return _has(attrs.get("Peinado"), "trenz", "recog")
+        return _has(attrs.get("Peinado"), "trenz") or bool(attrs.get("Trenza"))
     if field == "Moño":
-        return _has(attrs.get("Peinado"), "moño", "mono", "recog")
+        return _has(attrs.get("Peinado"), "moño", "mono") or bool(attrs.get("Moño"))
     if field == "Recogido":
         return _has(attrs.get("Peinado"), "recog", "semirrecog", "coleta", "moño", "trenz")
     return True
