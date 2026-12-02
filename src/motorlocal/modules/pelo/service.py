@@ -93,7 +93,11 @@ class HairService:
                 }
             ]
             predicted = str(entry.get("predicted_value", "")).strip()
-            if corrected and corrected.casefold() not in {
+            if verdict == "partial" and accepted:
+                # En un acierto parcial, las casillas marcan los valores
+                # confirmados; el texto libre explica qué sobra o falta.
+                attributes[entry["field_name"]] = "; ".join(accepted)
+            elif corrected and corrected.casefold() not in {
                 "no identificado", "no identificada",
                 "no especificado", "no especificada",
             }:
