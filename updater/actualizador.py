@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
-MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
+MANIFEST_URL = "__MANIFEST_URL__"
 APP_NAME = "MotorLocal.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
 UPDATER_VERSION = "0.1.1"
