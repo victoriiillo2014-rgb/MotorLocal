@@ -46,15 +46,6 @@ jobs:
         run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
         run: python -m pytest -q
-      - name: Marcar versión del actualizador
-        shell: pwsh
-        run: |
-          $path = "updater\actualizador.py"
-          $source = Get-Content $path -Raw
-          $source = $source.Replace('__BUILD_COMMIT__', '${{ github.sha }}')
-          Set-Content $path $source -Encoding utf8
-      - name: Crear actualizador independiente
-        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name MotorLocal-Actualizador updater/actualizador.py
       - name: Crear aplicación Windows
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --icon=src/motorlocal/assets/motorlocal.ico --paths src --collect-all motorlocal --collect-all numpy --add-data "src/motorlocal/assets;motorlocal/assets" --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
@@ -64,15 +55,17 @@ jobs:
           $catalog = "dist\MotorLocal\_internal\motorlocal\modules\pelo\catalogs\colores.json"
           if (!(Test-Path $catalog)) { $catalog = "dist\MotorLocal\motorlocal\modules\pelo\catalogs\colores.json" }
           if (!(Test-Path $catalog)) { Write-Error "Falta colores.json"; exit 1 }
-      - name: Incluir actualizador dentro de la carpeta MotorLocal
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force "dist\MotorLocal\Actualizador" | Out-Null
-          Copy-Item "dist\MotorLocal-Actualizador.exe" "dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe" -Force
       - name: Incluir archivo de comprobación versionado
         shell: pwsh
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
+      - name: Recuperar metadatos del actualizador ya publicado
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "dist" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/manifest.json" -OutFile "dist\previous-manifest.json"
+          $previous = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
+          if (!$previous.updater -or !$previous.updater.commit -or !$previous.updater.sha256) { throw "No se pudieron recuperar los metadatos del actualizador existente." }
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
@@ -98,8 +91,7 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $updater = Get-Item "dist\MotorLocal-Actualizador.exe"
-          $updaterHash = (Get-FileHash $updater.FullName -Algorithm SHA256).Hash.ToLower()
+          $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -109,12 +101,7 @@ jobs:
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
-            updater = @{
-              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
-              sha256 = $updaterHash
-              size = [int64]$updater.Length
-              commit = "${{ github.sha }}"
-            }
+            updater = $previousManifest.updater
             files = $files
           }
           $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
@@ -184,4 +171,3 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
-            dist/MotorLocal-Actualizador.exe
