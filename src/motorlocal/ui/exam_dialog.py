@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
@@ -11,6 +11,36 @@ from PySide6.QtWidgets import (
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
+from motorlocal.core.hair_exam import run_local_hair_exam
+
+
+class ExamWorker(QThread):
+    """Ejecuta el examen visual fuera del hilo de la interfaz."""
+
+    result_ready = Signal(str)
+    error_ready = Signal(str)
+
+    def __init__(
+        self,
+        image_path: str,
+        references: list[dict],
+        parent=None,
+        display_path: str | None = None,
+    ):
+        super().__init__(parent)
+        self.image_path = image_path
+        self.references = references
+        self.display_path = display_path or image_path
+        self.exam_id = ""
+        self.crop_path = image_path
+
+    def run(self):
+        try:
+            result = run_local_hair_exam(self.image_path, self.references)
+        except Exception as exc:
+            self.error_ready.emit(str(exc))
+        else:
+            self.result_ready.emit(result)
 
 
 def split_predicted_values(value: str) -> list[str]:
