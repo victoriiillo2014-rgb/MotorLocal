@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
     QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QApplication, QScrollArea,
+    QPushButton,
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
@@ -110,6 +111,27 @@ class ExamResultDialog(QDialog):
         )
         instruction.setWordWrap(True)
         layout.addWidget(instruction)
+
+        # Acciones rápidas para evaluar todos los campos de una vez.
+        # Después se puede ajustar cualquier característica individualmente.
+        quick_actions = QHBoxLayout()
+        quick_actions.addWidget(QLabel("Evaluación rápida:"))
+        all_wrong_button = QPushButton("Todo incorrecto")
+        all_wrong_button.setObjectName("exam_all_incorrect")
+        all_correct_button = QPushButton("Todo correcto")
+        all_correct_button.setObjectName("exam_all_correct")
+        all_wrong_button.setToolTip(
+            "Marca todos los campos como incorrectos; después puedes corregir los acertados."
+        )
+        all_correct_button.setToolTip(
+            "Marca todos los campos como correctos; después puedes cambiar los que no lo sean."
+        )
+        all_wrong_button.clicked.connect(lambda: self._set_all_status("Incorrecto"))
+        all_correct_button.clicked.connect(lambda: self._set_all_status("Correcto"))
+        quick_actions.addWidget(all_wrong_button)
+        quick_actions.addWidget(all_correct_button)
+        quick_actions.addStretch(1)
+        layout.addLayout(quick_actions)
 
         image_label = QLabel()
         image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -249,6 +271,13 @@ class ExamResultDialog(QDialog):
         center_dialog_on_parent(self, parent)
         # El resultado del examen se abre maximizado para que no se oculten columnas.
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
+
+    def _set_all_status(self, label: str):
+        """Aplica un veredicto a todos los campos; cada uno sigue siendo editable."""
+        if label not in {"Correcto", "Incorrecto"}:
+            return
+        for status in self.status_boxes.values():
+            status.setCurrentText(label)
 
     def _collect_and_accept(self):
         entries = []
