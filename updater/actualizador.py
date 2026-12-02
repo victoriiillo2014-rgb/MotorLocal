@@ -6,14 +6,15 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
-MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
+MANIFEST_URL = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/manifest.json"
 APP_NAME = "MotorLocal.exe"
-UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
+UPDATER_VERSION = "0.1.1"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
 SKIP_SEARCH = {".git", "cambiador", "datos", "bibliotecavisual", "copiasseguridad", "__pycache__"}
-DEFAULT_STATE_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "Datos" / "Actualizador"
+CONFIG_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "MotorLocal" / "Actualizador"
+DEFAULT_STATE_DIR = CONFIG_DIR
 
 
 def safe_path(value):
@@ -206,6 +207,99 @@ def find_motor_executable(root):
     return matches[0][1]
 
 
+
+def updater_version_tuple(value):
+    try:
+        return tuple(int(part) for part in str(value).split("."))
+    except (ValueError, TypeError):
+        return (0,)
+
+
+def maybe_update_updater(root_folder):
+    """Comprueba y sustituye el directorio portable completo del actualizador."""
+    if not getattr(sys, "frozen", False):
+        return False
+    current_exe = Path(sys.executable).resolve()
+    current_dir = current_exe.parent
+    work = Path(tempfile.mkdtemp(prefix="motorlocal-updater-self-"))
+    try:
+        request = urllib.request.Request(
+            MANIFEST_URL,
+            headers={"User-Agent": "MotorLocal-Updater", "Cache-Control": "no-cache, no-store", "Pragma": "no-cache"},
+        )
+        with urllib.request.urlopen(request, timeout=40) as response:
+            manifest = json.loads(response.read().decode("utf-8-sig"))
+        updater = manifest.get("updater", {})
+        new_version = updater.get("version")
+        url, expected_sha, expected_size = updater.get("url"), updater.get("sha256"), updater.get("size")
+        if not isinstance(new_version, str) or updater_version_tuple(new_version) <= updater_version_tuple(UPDATER_VERSION):
+            return False
+        if not isinstance(url, str) or not url.lower().startswith("https://"):
+            raise RuntimeError("El manifiesto no contiene una URL HTTPS válida del actualizador.")
+        if not isinstance(expected_sha, str) or len(expected_sha) != 64 or any(c not in "0123456789abcdefABCDEF" for c in expected_sha):
+            raise RuntimeError("El manifiesto no contiene un SHA-256 válido del actualizador.")
+        if not isinstance(expected_size, int) or expected_size <= 0:
+            raise RuntimeError("El tamaño del actualizador no es válido.")
+        archive = work / "Actualizador-portable.zip"
+        download_verified(url, archive, expected_sha.lower(), expected_size, "actualizador portable")
+        extracted = work / "extraido"
+        extracted.mkdir()
+        with zipfile.ZipFile(archive) as zf:
+            for info in zf.infolist():
+                name = PurePosixPath(info.filename.replace("\\", "/"))
+                if name.is_absolute() or ".." in name.parts or not name.parts or name.parts[0] != "Actualizador":
+                    raise RuntimeError("El ZIP del actualizador contiene una ruta no permitida.")
+                if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+                    raise RuntimeError("El ZIP del actualizador contiene un enlace no permitido.")
+            zf.extractall(extracted)
+        new_dir = extracted / "Actualizador"
+        if not (new_dir / "MotorLocal-Actualizador.exe").is_file() or not (new_dir / "_internal").is_dir():
+            raise RuntimeError("El ZIP no contiene el EXE y los archivos internos del actualizador.")
+        replacement_dir = current_dir.with_name(current_dir.name + ".new")
+        shutil.rmtree(replacement_dir, ignore_errors=True)
+        shutil.copytree(new_dir, replacement_dir)
+        import base64
+        current_b64 = base64.b64encode(str(current_dir).encode("utf-8")).decode("ascii")
+        replacement_b64 = base64.b64encode(str(replacement_dir).encode("utf-8")).decode("ascii")
+        exe_b64 = base64.b64encode(str(current_dir / "MotorLocal-Actualizador.exe").encode("utf-8")).decode("ascii")
+        root_b64 = base64.b64encode(str(Path(root_folder).resolve()).encode("utf-8")).decode("ascii")
+        ps = r"""
+$ErrorActionPreference = 'Stop'
+$pidToWait = [int]$args[0]
+$currentDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('CURRENT_B64'))
+$newDir = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('NEW_B64'))
+$exe = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('EXE_B64'))
+$root = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('ROOT_B64'))
+$backup = $currentDir + '.old'
+while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 400 }
+try {
+    if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }
+    Move-Item -LiteralPath $currentDir -Destination $backup
+    Move-Item -LiteralPath $newDir -Destination $currentDir
+    $process = Start-Process -FilePath $exe -ArgumentList @('--resume-update','--root',('"' + $root + '"')) -PassThru
+    Start-Sleep -Seconds 4
+    if ($process.HasExited) { throw 'El nuevo actualizador no ha conseguido arrancar.' }
+    Remove-Item -LiteralPath $backup -Recurse -Force
+} catch {
+    if ($process -and -not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $currentDir) { Remove-Item -LiteralPath $currentDir -Recurse -Force }
+    if (Test-Path -LiteralPath $backup) {
+        Move-Item -LiteralPath $backup -Destination $currentDir
+        Start-Process -FilePath $exe -ArgumentList @('--resume-update','--root',('"' + $root + '"'))
+    }
+    throw
+}
+Remove-Item -LiteralPath $PSCommandPath -Force
+""".replace("CURRENT_B64",current_b64).replace("NEW_B64",replacement_b64).replace("EXE_B64",exe_b64).replace("ROOT_B64",root_b64)
+        helper = current_dir.parent / "reemplazar_actualizador_motorlocal.ps1"
+        helper.write_text(ps, encoding="utf-8")
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen(["powershell.exe","-NoProfile","-ExecutionPolicy","Bypass","-WindowStyle","Hidden","-File",str(helper),str(os.getpid())],creationflags=flags,close_fds=True)
+        return True
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 class Updater:
     def __init__(self, root, resume_root=None):
         self.root = root
@@ -346,16 +440,6 @@ class Updater:
             stage = stage_root / "contenido"; stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
-            # The updater is distributed only inside the verified application ZIP.
-            updater_item = files.get(UPDATER_REL)
-            if getattr(sys, 'frozen', False) and updater_item:
-                staged_updater = stage / updater_item[0]
-                current_updater = Path(sys.executable).resolve()
-                if staged_updater.is_file() and digest(staged_updater) != digest(current_updater):
-                    self.ui(35, 'Hay una nueva versión del actualizador. Esperando confirmación…')
-                    if self.ask_updater_replacement():
-                        self.handoff_updater_replacement(staged_updater, self.root_folder.get())
-                        return
             state_dir.mkdir(parents=True, exist_ok=True)
             zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
@@ -439,6 +523,7 @@ if __name__ == "__main__":
             resume_root = sys.argv[resume_index + 1]
         except (ValueError, IndexError):
             raise SystemExit("Falta la carpeta raíz para continuar la actualización.")
+    # Autoactualización desactivada durante las pruebas: el portable lo suministra manualmente el desarrollador.
     root = tk.Tk()
     Updater(root, resume_root=resume_root)
     root.mainloop()

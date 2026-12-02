@@ -59,13 +59,16 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
-      - name: Compilar nuevo actualizador independiente
+      - name: Compilar actualizador portable independiente
         shell: pwsh
         run: |
-          (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MotorLocal-Actualizador --distpath 'dist\updater' updater\actualizador.py
-          New-Item -ItemType Directory -Force 'dist\MotorLocal\Actualizador' | Out-Null
-          Copy-Item 'dist\updater\MotorLocal-Actualizador.exe' 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
+          $manifestUrl = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/manifest.json"
+          $source = (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}').Replace('MANIFEST_URL = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/manifest.json"', ('MANIFEST_URL = "' + $manifestUrl + '"'))
+          Set-Content 'updater\actualizador.py' $source -Encoding utf8
+          # Como en Cambiador: carpeta portable completa, distribuida aparte del programa.
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MotorLocal-Actualizador --distpath 'dist/updater-portable' updater\actualizador.py
+          Move-Item 'dist\updater-portable\MotorLocal-Actualizador' 'dist\updater-portable\Actualizador' -Force
+          Compress-Archive -Path 'dist\updater-portable\Actualizador' -DestinationPath 'dist\MotorLocal-Actualizador-portable.zip' -Force
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
@@ -91,22 +94,23 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $updaterExe = Get-Item "dist\\updater\\MotorLocal-Actualizador.exe"
-          $updaterHash = (Get-FileHash $updaterExe.FullName -Algorithm SHA256).Hash.ToLower()
+          $updaterZip = Get-Item "dist\MotorLocal-Actualizador-portable.zip"
+          $updaterHash = (Get-FileHash $updaterZip.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
             package = @{
-              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/MotorLocal-Windows.zip"
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
             updater = @{
+              version = "0.1.1"
               commit = "${{ github.sha }}"
               sha256 = $updaterHash
-              size = [int64]$updaterExe.Length
-              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
+              size = [int64]$updaterZip.Length
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/MotorLocal-Actualizador-portable.zip"
             }
             files = $files
           }
@@ -161,9 +165,26 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: MotorLocal-Windows
-          path: dist/MotorLocal-Windows.zip
+          path: |
+            dist/MotorLocal-Windows.zip
+            dist/manifest.json
+            dist/MotorLocal-Actualizador-portable.zip
           if-no-files-found: error
           retention-days: 14
+      - name: Publicar Release de prueba (solo rama de pruebas)
+        if: github.ref == 'refs/heads/actualizador-estructura-portable'
+        uses: softprops/action-gh-release@v3.0.5
+        with:
+          tag_name: prueba-actualizador
+          name: MotorLocal - Prueba del actualizador
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/MotorLocal-Windows.zip
+            dist/manifest.json
+            dist/MotorLocal-Actualizador-portable.zip
       - name: Crear GitHub Release
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v3.0.5
@@ -177,4 +198,4 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
-            dist/updater/MotorLocal-Actualizador.exe
+            dist/MotorLocal-Actualizador-portable.zip
