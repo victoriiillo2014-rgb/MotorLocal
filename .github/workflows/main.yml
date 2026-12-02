@@ -63,9 +63,11 @@ jobs:
         shell: pwsh
         run: |
           (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MotorLocal-Actualizador --distpath 'dist\updater' updater\actualizador.py
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name MotorLocal-Actualizador --distpath 'dist\updater' updater\actualizador.py
+          Move-Item 'dist\updater\MotorLocal-Actualizador' 'dist\updater\Actualizador' -Force
           New-Item -ItemType Directory -Force 'dist\MotorLocal\Actualizador' | Out-Null
-          Copy-Item 'dist\updater\MotorLocal-Actualizador.exe' 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
+          Copy-Item 'dist\updater\Actualizador\*' 'dist\MotorLocal\Actualizador' -Recurse -Force
+          Compress-Archive -Path 'dist\updater\Actualizador' -DestinationPath 'dist\MotorLocal-Actualizador-portable.zip' -Force
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
@@ -91,8 +93,8 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $updaterExe = Get-Item "dist\\updater\\MotorLocal-Actualizador.exe"
-          $updaterHash = (Get-FileHash $updaterExe.FullName -Algorithm SHA256).Hash.ToLower()
+          $updaterZip = Get-Item "dist\MotorLocal-Actualizador-portable.zip"
+          $updaterHash = (Get-FileHash $updaterZip.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -103,10 +105,11 @@ jobs:
               size = [int64]$zip.Length
             }
             updater = @{
-              commit = "${{ github.sha }}"
+              version = "0.1.0"
+              commit = "\${{ github.sha }}"
               sha256 = $updaterHash
-              size = [int64]$updaterExe.Length
-              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
+              size = [int64]$updaterZip.Length
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador-portable.zip"
             }
             files = $files
           }
@@ -177,4 +180,4 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
-            dist/updater/MotorLocal-Actualizador.exe
+            dist/MotorLocal-Actualizador-portable.zip
