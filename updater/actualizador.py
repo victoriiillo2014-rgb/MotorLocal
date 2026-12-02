@@ -30,7 +30,7 @@ def digest(path):
 def safe_path(value):
     # Los manifiestos antiguos de Windows pueden traer separadores '\\'.
     # Normalizamos antes de validar para evitar rutas incorrectas o traversal.
-    if not isinstance(value, str) or not value or "\\x00" in value:
+    if not isinstance(value, str) or not value or "\\0" in value:
         raise RuntimeError("Ruta no válida en el manifiesto: " + str(value))
     normalized = value.replace("\\\\", "/")
     p = PurePosixPath(normalized)
