@@ -7,7 +7,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
     QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget, QApplication,
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
@@ -70,7 +70,12 @@ class ExamResultDialog(QDialog):
     ):
         super().__init__(parent)
         self.setWindowTitle("MotorLocal · Resultado y aprendizaje del examen")
-        self.resize(1120, 790)
+        screen = QApplication.primaryScreen()
+        available = screen.availableGeometry() if screen else None
+        width = min(1180, available.width() - 40) if available else 1100
+        height = min(760, available.height() - 40) if available else 700
+        self.resize(max(820, width), max(520, height))
+        self.setMinimumSize(760, 500)
         self.exam_id = exam_id
         self.crop_path = crop_path
         self.feedback_entries = []
@@ -85,20 +90,24 @@ class ExamResultDialog(QDialog):
         title = QLabel("Resultado del examen de Pelo")
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
-        layout.addWidget(QLabel(
-            "Revisa cada característica. Si el motor acierta solo una parte, "
-            "marca los valores correctos y escribe la corrección final."
-        ))
+        instruction = QLabel(
+            "AQUÍ PUEDES CORREGIR EL EXAMEN: en cada fila elige Correcto, "
+            "Parcialmente correcto, Incorrecto o No identificado. "
+            "Escribe el valor correcto en la última columna."
+        )
+        instruction.setWordWrap(True)
+        layout.addWidget(instruction)
 
         image_label = QLabel()
         image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pixmap = QPixmap(image_path)
         if not pixmap.isNull():
             image_label.setPixmap(pixmap.scaled(
-                180, 180, Qt.AspectRatioMode.KeepAspectRatio,
+                100, 100, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             ))
         layout.addWidget(image_label, 0, Qt.AlignmentFlag.AlignHCenter)
+        image_label.setMaximumHeight(105)
 
         parsed = {}
         for line in result.splitlines():
@@ -116,6 +125,9 @@ class ExamResultDialog(QDialog):
         self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(True)
         self.table.setAlternatingRowColors(True)
+        self.table.setMinimumHeight(300)
+        self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -163,7 +175,7 @@ class ExamResultDialog(QDialog):
             self.correction_edits[field] = correction
             cell_layout.addWidget(correction)
             self.table.setCellWidget(row, 3, cell)
-            self.table.setRowHeight(row, 62)
+            self.table.setRowHeight(row, 48)
 
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
@@ -180,7 +192,7 @@ class ExamResultDialog(QDialog):
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.button(QDialogButtonBox.StandardButton.Save).setText(
-            "Guardar correcciones"
+            "Confirmar y guardar correcciones"
         )
         buttons.accepted.connect(self._collect_and_accept)
         buttons.rejected.connect(self.reject)
