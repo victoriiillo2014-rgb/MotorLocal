@@ -1,0 +1,50 @@
+{
+  "catalog_id": "hair_monos",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Alto"
+    },
+    {
+      "id": "item_002",
+      "label": "Bajo"
+    },
+    {
+      "id": "item_003",
+      "label": "Lateral"
+    },
+    {
+      "id": "item_004",
+      "label": "Despeinado"
+    },
+    {
+      "id": "item_005",
+      "label": "Pulido"
+    },
+    {
+      "id": "item_006",
+      "label": "Clásico"
+    },
+    {
+      "id": "item_007",
+      "label": "De bailarina"
+    },
+    {
+      "id": "item_008",
+      "label": "Doble"
+    },
+    {
+      "id": "item_009",
+      "label": "Con trenzas"
+    },
+    {
+      "id": "item_010",
+      "label": "Con mechones sueltos"
+    },
+    {
+      "id": "item_011",
+      "label": "Con accesorios"
+    }
+  ]
+}

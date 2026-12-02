@@ -1,0 +1,1434 @@
+# PROYECTO MOTORLOCAL
+## Diseño y desarrollo de la versión 0.1: motor central + módulo de Pelo
+
+Quiero desarrollar una aplicación para Windows llamada **MotorLocal**. Necesito que actúes como arquitecto de software y desarrollador principal del proyecto.
+
+Tu trabajo consiste en diseñar una arquitectura sólida, modular, ampliable y eficiente, y posteriormente ayudarme a construir todos sus archivos completos, uno por uno, para alojarlos en un repositorio de GitHub y poder compilar la aplicación como EXE e instalador de Windows.
+
+No quiero una explicación superficial ni una maqueta que parezca funcionar. Quiero una aplicación real, con almacenamiento, clasificación, biblioteca visual, aprendizaje mediante ejemplos y una arquitectura preparada para crecer.
+
+**IMPORTANTE: antes de escribir código, debes analizar y presentar el diseño completo. No empieces a programar hasta que yo haya aprobado la arquitectura.**
+
+---
+
+# 1. OBJETIVO GENERAL
+
+MotorLocal será una aplicación local de análisis, clasificación, almacenamiento y aprendizaje visual mediante fotografías.
+
+Su finalidad es poder importar imágenes, identificar zonas de interés, clasificarlas mediante características y construir progresivamente una biblioteca de referencias visuales.
+
+El programa deberá poder aprender de los ejemplos que yo le proporcione y utilizar las referencias clasificadas para ayudarme a encontrar elementos visuales similares o que cumplan determinadas características.
+
+La aplicación debe funcionar principalmente en el ordenador del usuario, sin depender de una conexión permanente a Internet.
+
+## Los siete módulos previstos
+
+El proyecto completo tendrá siete módulos especializados:
+
+1. Pelo.
+2. Uñas.
+3. Vestuario.
+4. Calzado.
+5. Maquillaje.
+6. Accesorios.
+7. Proporciones.
+
+Sin embargo, **la versión 0.1 solo debe incorporar el motor central y el módulo de Pelo**.
+
+No quiero que desarrolles ahora los otros seis módulos. Quiero que prepares una arquitectura que permita incorporarlos posteriormente sin tener que reconstruir el programa.
+
+## Plan de versiones
+
+- 0.1: motor central + Pelo.
+- 0.2: incorporación de Uñas.
+- 0.3: incorporación de Vestuario.
+- 0.4: incorporación de Calzado.
+- 0.5: incorporación de Maquillaje.
+- 0.6: incorporación de Accesorios.
+- 0.7: incorporación de Proporciones.
+
+Cada módulo futuro se añadirá mediante una actualización independiente.
+
+No deben convertirse en siete aplicaciones diferentes. Todos utilizarán el mismo motor central, la misma biblioteca visual, el mismo administrador de recursos y los mismos servicios compartidos.
+
+---
+
+# 2. FILOSOFÍA DE DESARROLLO
+
+El proyecto debe construirse con estas prioridades:
+
+- Modularidad real.
+- Código organizado y mantenible.
+- Bajo consumo de recursos.
+- Funcionamiento local.
+- Datos persistentes.
+- Actualizaciones independientes.
+- Posibilidad de ampliar catálogos sin modificar el código principal.
+- Protección de los datos del usuario.
+- Interfaz clara y cómoda.
+- Arquitectura preparada para futuras funciones de inteligencia artificial, sin introducir modelos pesados innecesarios en esta primera versión.
+
+No quiero archivos vacíos creados únicamente para aparentar que existe una arquitectura completa.
+
+Cada archivo que se incluya deberá tener una función concreta y estar implementado de acuerdo con su responsabilidad.
+
+Tampoco quiero que se prometa que el programa reconoce automáticamente cualquier elemento visual si esa capacidad todavía no está implementada.
+
+Debes diferenciar claramente entre:
+
+1. Almacenar ejemplos.
+2. Clasificar ejemplos manualmente.
+3. Recuperar referencias similares.
+4. Aprender patrones a partir de ejemplos validados.
+5. Reconocer automáticamente elementos nuevos en fotografías.
+
+Estas capacidades no son equivalentes.
+
+La versión 0.1 debe implementar de verdad las primeras funciones y dejar preparada la arquitectura para ampliar las siguientes.
+
+---
+
+# 3. MOTOR CENTRAL
+
+El motor central será el núcleo de toda la aplicación.
+
+Debe proporcionar servicios comunes que puedan utilizar todos los módulos presentes y futuros.
+
+Entre sus responsabilidades estarán:
+
+- Gestión de módulos instalados.
+- Biblioteca visual compartida.
+- Importación de fotografías.
+- Gestión de imágenes originales.
+- Generación de miniaturas.
+- Detección de duplicados.
+- Selección y edición de regiones.
+- Gestión de recortes y máscaras.
+- Sistema de etiquetas.
+- Sistema de características.
+- Gestión de referencias.
+- Aprendizaje mediante ejemplos clasificados.
+- Interpretación de descripciones en lenguaje natural.
+- Búsqueda por características.
+- Gestión de catálogos externos.
+- Administración de recursos.
+- Gestión de tareas.
+- Gestión de bases de datos.
+- Copias de seguridad.
+- Registro de actividad y errores.
+- Gestión de versiones.
+- Actualizaciones.
+- Recuperación ante errores.
+
+Todos estos servicios deberán estar organizados de forma que los módulos no tengan que implementar por separado las mismas funciones.
+
+## Arquitectura compartida
+
+Por ejemplo, cuando se incorpore Uñas, no debe necesitar una segunda biblioteca visual ni otro administrador de recursos.
+
+Debe utilizar los servicios que ya existen.
+
+Lo mismo sucederá con Vestuario, Calzado, Maquillaje, Accesorios y Proporciones.
+
+---
+
+# 4. ADMINISTRADOR CENTRAL DE RECURSOS
+
+Este apartado es especialmente importante.
+
+Quiero que el motor central tenga un administrador de recursos real, compartido por toda la aplicación.
+
+No quiero simplemente una ventana que muestre el consumo de RAM. Quiero que el administrador intervenga en el funcionamiento del programa y ayude a evitar bloqueos y consumos innecesarios.
+
+Debe controlar, en la medida en que el sistema operativo lo permita:
+
+- RAM disponible.
+- RAM utilizada por MotorLocal.
+- Actividad de CPU.
+- Memoria de GPU, cuando pueda obtenerse.
+- Procesos activos.
+- Tareas pendientes.
+- Cachés.
+- Recursos temporales.
+- Carga y descarga de módulos.
+- Procesamiento de imágenes.
+- Trabajos en segundo plano.
+
+## Gestión inteligente de recursos
+
+Debe implementar:
+
+- Carga de módulos bajo demanda.
+- Liberación de recursos cuando dejan de utilizarse.
+- Límites configurables de caché.
+- Evitar duplicar imágenes completas en memoria.
+- Procesamiento controlado de imágenes grandes.
+- Reducción de imágenes cuando sea necesario.
+- Procesamiento secuencial cuando resulte más eficiente.
+- Evitar mantener cargados todos los módulos.
+- Liberación de imágenes temporales.
+- Gestión de memoria de las miniaturas.
+- Control de operaciones simultáneas.
+
+## Gestor de tareas
+
+Debe existir una cola central de trabajos para operaciones como:
+
+- Importaciones masivas.
+- Generación de miniaturas.
+- Procesamiento de imágenes.
+- Creación de recortes.
+- Generación de máscaras.
+- Indexación de referencias.
+- Búsquedas.
+- Futuras operaciones de reconocimiento.
+- Futuras operaciones de entrenamiento.
+
+El gestor deberá contemplar:
+
+- Prioridades.
+- Límite de tareas simultáneas.
+- Cancelación segura.
+- Pausa cuando sea técnicamente viable.
+- Reanudación.
+- Posposición de tareas si faltan recursos.
+- Información del progreso.
+- Errores individuales sin bloquear toda la aplicación.
+
+## Protección ante falta de recursos
+
+Si el ordenador tiene poca memoria disponible, el programa deberá poder:
+
+1. Detectar la situación.
+2. Reducir la carga de trabajo.
+3. Posponer tareas no prioritarias.
+4. Evitar iniciar operaciones que puedan bloquear el equipo.
+5. Informar al usuario.
+6. Permitir cancelar operaciones de forma segura.
+
+El administrador no debe consumir tantos recursos supervisando el sistema que termine convirtiéndose en un problema.
+
+La frecuencia de medición debe ser razonable y configurable.
+
+## Equipo de referencia
+
+El programa debe diseñarse teniendo en cuenta este equipo:
+
+- 8 GB de RAM.
+- Procesador Intel i7 de aproximadamente 13 años.
+- GPU con 1 GB de memoria de vídeo.
+
+Por tanto:
+
+- Prioridad al procesamiento mediante CPU.
+- No depender de una GPU moderna.
+- No utilizar modelos enormes.
+- Evitar cargas simultáneas innecesarias.
+- Utilizar bibliotecas eficientes.
+- Cargar recursos solamente cuando se necesiten.
+- Medir el consumo real durante las pruebas.
+
+No quiero promesas de consumo de memoria sin mediciones.
+
+---
+
+# 5. BIBLIOTECA VISUAL COMPARTIDA
+
+El programa debe disponer de una biblioteca visual central.
+
+Será utilizada por todos los módulos.
+
+Su funcionamiento debe permitir importar fotografías y obtener de cada una varias referencias clasificadas.
+
+## Flujo de trabajo
+
+1. Importar una fotografía.
+2. Mostrarla en pantalla.
+3. Seleccionar una zona de interés.
+4. Elegir el módulo correspondiente.
+5. Asignar características.
+6. Confirmar la clasificación.
+7. Guardar la referencia.
+8. Poder reutilizarla posteriormente en búsquedas y aprendizaje.
+
+Una misma fotografía podrá proporcionar varias referencias.
+
+Por ejemplo, una imagen de una persona puede contener:
+
+- Una referencia de Pelo.
+- Una referencia de Uñas.
+- Una referencia de Vestuario.
+- Una referencia de Calzado.
+- Una referencia de Accesorios.
+
+No quiero que el programa tenga que guardar cinco veces la fotografía original.
+
+Debe guardar el original una sola vez y relacionar con él todas las referencias obtenidas.
+
+## Organización de imágenes
+
+La biblioteca deberá diferenciar:
+
+- Originales.
+- Recortes.
+- Máscaras.
+- Miniaturas.
+- Archivos temporales.
+
+Cada referencia tendrá un identificador único y estará relacionada con su fotografía original.
+
+Los recortes y máscaras deberán conservar esa relación.
+
+El original debe permanecer inalterado.
+
+## Detección de duplicados
+
+Implementar detección de duplicados mediante hash criptográfico, preferiblemente SHA-256.
+
+Si se importa una fotografía que ya existe, el programa deberá detectarlo y ofrecer reutilizar el original existente en lugar de duplicarlo.
+
+---
+
+# 6. EDITOR DE REGIONES
+
+El usuario debe poder seleccionar manualmente partes de una fotografía.
+
+El editor deberá permitir:
+
+- Selección rectangular.
+- Selección poligonal.
+- Selección libre.
+- Pincel para dibujar máscaras.
+- Borrador de máscaras.
+- Zoom.
+- Desplazamiento.
+- Deshacer.
+- Rehacer.
+- Confirmar selección.
+- Cancelar selección.
+- Guardar recortes.
+- Guardar máscaras.
+
+Las operaciones deben poder realizarse sin modificar el original.
+
+Debe ser posible seleccionar una zona de pelo, guardar esa referencia y después seleccionar otra zona de la misma fotografía para clasificarla de forma independiente.
+
+---
+
+# 7. SISTEMA DE APRENDIZAJE
+
+Quiero que MotorLocal pueda aprender a partir de fotografías que yo mismo clasifique.
+
+No quiero depender exclusivamente de categorías numéricas o referencias predefinidas.
+
+Quiero poder enseñarle mediante ejemplos.
+
+## Ejemplo de funcionamiento
+
+Importo una fotografía.
+
+Selecciono una zona del cabello y le asigno:
+
+- Color: castaño oscuro.
+- Longitud: largo.
+- Textura: liso.
+- Flequillo: recto.
+- Longitud del flequillo: hasta las cejas.
+- Peinado: coleta baja.
+
+Confirmo y guardo.
+
+El programa conserva:
+
+- La fotografía original.
+- La región seleccionada.
+- El recorte.
+- La máscara, si existe.
+- Las características asignadas.
+- Las etiquetas.
+- Los metadatos.
+- La relación entre todos esos elementos.
+
+Esta información constituye una referencia de aprendizaje.
+
+## Descripciones en lenguaje natural
+
+También quiero poder escribir algo como:
+
+«Cabello castaño oscuro, largo, liso, con flequillo recto y coleta baja».
+
+El programa deberá interpretar la descripción y convertirla en características estructuradas.
+
+Debe utilizar:
+
+- Diccionarios.
+- Sinónimos.
+- Catálogos.
+- Reglas de interpretación.
+- Correspondencias entre términos.
+
+Si una característica no está indicada, no debe inventarla.
+
+Si una descripción es ambigua, debe pedir confirmación.
+
+El usuario debe poder corregir la interpretación antes de guardar.
+
+## Aprendizaje progresivo
+
+Las referencias clasificadas deberán poder utilizarse posteriormente para:
+
+- Buscar ejemplos similares.
+- Encontrar características coincidentes.
+- Comparar referencias.
+- Identificar patrones.
+- Preparar futuros sistemas de reconocimiento visual.
+
+La arquitectura debe permitir incorporar modelos de aprendizaje automático más adelante, pero no quiero introducir modelos pesados en la primera versión sin una justificación técnica.
+
+---
+
+# 8. BASES DE DATOS SQLITE MODULARES
+
+Este requisito es obligatorio.
+
+No quiero que todos los datos especializados de los siete módulos terminen mezclados en una única base de datos enorme.
+
+Quiero una arquitectura de bases de datos SQLite modulares, coordinadas por el motor central.
+
+El objetivo es que, cuando esté trabajando únicamente con Pelo, el programa no tenga que abrir ni consultar las bases de datos de Uñas, Vestuario, Calzado, Maquillaje, Accesorios o Proporciones.
+
+## 8.1. Base de datos central
+
+Debe existir una base de datos principal:
+
+`Datos/BaseDatos/motor_central.db`
+
+Esta base contendrá exclusivamente la información compartida y de coordinación.
+
+Por ejemplo:
+
+- Configuración general.
+- Registro de módulos instalados.
+- Identificadores de módulos.
+- Versiones de módulos.
+- Estado de los módulos.
+- Rutas de sus bases de datos.
+- Registro de actualizaciones.
+- Configuración del administrador de recursos.
+- Información general de la biblioteca visual.
+- Referencias generales necesarias para coordinar los módulos.
+- Índices generales compartidos.
+- Información de copias de seguridad.
+
+No debe almacenar indiscriminadamente todas las características específicas de cada módulo.
+
+## 8.2. Una base de datos independiente por módulo
+
+Cada módulo tendrá su propia base de datos SQLite.
+
+En la versión 0.1 solamente debe existir:
+
+`Datos/BaseDatos/modulos/pelo.db`
+
+Esta base contendrá la información especializada de Pelo:
+
+- Clasificaciones.
+- Características.
+- Colores.
+- Longitudes.
+- Texturas.
+- Flequillos.
+- Peinados.
+- Recogidos.
+- Coletas.
+- Trenzas.
+- Moños.
+- Cortes.
+- Capas.
+- Volumen.
+- Acabados.
+- Particiones.
+- Pelucas.
+- Extensiones.
+- Accesorios para el cabello.
+- Etiquetas personalizadas.
+- Sinónimos específicos.
+- Referencias de Pelo.
+- Ejemplos clasificados.
+- Metadatos especializados.
+- Información necesaria para su aprendizaje y búsqueda.
+
+## 8.3. Bases de datos futuras
+
+Cuando se incorporen los siguientes módulos, se crearán sus respectivas bases de datos:
+
+- `unas.db`
+- `vestuario.db`
+- `calzado.db`
+- `maquillaje.db`
+- `accesorios.db`
+- `proporciones.db`
+
+Estas bases de datos no deben crearse en la versión 0.1.
+
+Se crearán cuando se instale el módulo correspondiente.
+
+## 8.4. Carga bajo demanda
+
+El programa deberá trabajar de esta manera:
+
+Al iniciar MotorLocal 0.1:
+
+1. Abrir la base de datos central.
+2. Consultar qué módulos están instalados.
+3. Detectar que Pelo está disponible.
+4. Abrir la base de datos de Pelo cuando sea necesario.
+5. No crear, abrir ni consultar bases de datos de módulos que todavía no estén instalados.
+
+Si el usuario está trabajando con Pelo, las búsquedas especializadas deben consultar `pelo.db`.
+
+No debe abrir todas las bases de datos por comodidad ni mantener conexiones innecesarias.
+
+Cuando se incorporen otros módulos, se cargarán únicamente cuando se necesiten.
+
+Las conexiones deberán cerrarse cuando sea seguro hacerlo y no existan operaciones pendientes que dependan de ellas.
+
+## 8.5. Biblioteca visual compartida
+
+La separación de bases de datos no significa que cada módulo tenga su propia biblioteca de fotografías.
+
+La biblioteca visual será única y compartida.
+
+La base central podrá guardar los metadatos generales de las imágenes y sus identificadores.
+
+Cada base especializada guardará las características y referencias propias de su módulo.
+
+Por ejemplo:
+
+Una fotografía original puede estar registrada una sola vez en el motor central.
+
+La base `pelo.db` podrá contener una referencia al cabello de esa fotografía.
+
+Cuando se incorpore Vestuario, `vestuario.db` podrá contener otra referencia a la ropa de esa misma fotografía.
+
+Ambas referencias estarán relacionadas con el mismo original.
+
+No se duplicará la fotografía.
+
+## 8.6. Gestor central de bases de datos
+
+Debe existir un gestor central encargado de:
+
+- Abrir conexiones bajo demanda.
+- Cerrar conexiones cuando corresponda.
+- Controlar transacciones.
+- Evitar operaciones incompatibles simultáneas.
+- Gestionar bloqueos.
+- Gestionar migraciones.
+- Comprobar integridad.
+- Realizar copias de seguridad.
+- Recuperar bases de datos cuando sea posible.
+- Coordinar las bases centrales y especializadas.
+- Gestionar versiones independientes.
+
+Cada base de datos debe tener su propio sistema de versionado y migraciones.
+
+Una actualización de Pelo no debe modificar innecesariamente las bases de datos de los demás módulos.
+
+## 8.7. Actualización de módulos
+
+Cuando se instale un nuevo módulo:
+
+1. El actualizador comprobará la versión de MotorLocal.
+2. Verificará la compatibilidad.
+3. Creará la base de datos del nuevo módulo.
+4. Inicializará su estructura.
+5. Aplicará las migraciones necesarias.
+6. Registrará el módulo en la base central.
+7. Verificará su integridad.
+8. Dejará el módulo disponible.
+
+Si una actualización falla, deberá poder recuperarse el estado anterior.
+
+## 8.8. Aclaración sobre el consumo de memoria
+
+No debes asumir que SQLite carga una base de datos completa en RAM cada vez que se consulta.
+
+SQLite trabaja mediante páginas y cachés.
+
+La modularización no debe presentarse como una garantía de reducción enorme de memoria.
+
+Su beneficio principal será:
+
+- Aislamiento de datos.
+- Consultas especializadas.
+- Conexiones bajo demanda.
+- Migraciones independientes.
+- Actualizaciones más sencillas.
+- Menor trabajo innecesario.
+- Organización y mantenimiento.
+
+La eficiencia real dependerá también de las consultas, índices, cachés y conexiones utilizadas.
+
+## 8.9. Estructura de datos
+
+La estructura de almacenamiento inicial deberá ser similar a esta:
+
+Datos/
+├── BaseDatos/
+│   ├── motor_central.db
+│   └── modulos/
+│       └── pelo.db
+├── BibliotecaVisual/
+│   ├── Originales/
+│   ├── Recortes/
+│   │   └── Pelo/
+│   ├── Mascaras/
+│   ├── Miniaturas/
+│   └── Temporales/
+├── CopiasSeguridad/
+└── Configuracion/
+
+Los datos personales deberán permanecer separados de los archivos de instalación.
+
+---
+
+# 9. MÓDULO INICIAL: PELO
+
+La versión 0.1 debe incorporar un módulo de Pelo funcional.
+
+Este módulo será el primero de los siete y servirá como modelo para los demás.
+
+Debe tener formularios claros, desplegables dinámicos y catálogos externos.
+
+No quiero que las categorías estén limitadas a unas pocas opciones de ejemplo.
+
+Quiero catálogos suficientemente completos y ampliables.
+
+## 9.1. Colores
+
+Debe contemplar, como mínimo:
+
+- Negro.
+- Negro azulado.
+- Castaño muy oscuro.
+- Castaño oscuro.
+- Castaño medio.
+- Castaño claro.
+- Rubio oscuro.
+- Rubio medio.
+- Rubio claro.
+- Rubio dorado.
+- Rubio ceniza.
+- Rubio platino.
+- Rubio beige.
+- Rubio miel.
+- Rubio cobrizo.
+- Pelirrojo.
+- Cobrizo.
+- Caoba.
+- Gris.
+- Blanco.
+- Canoso.
+- Fantasía.
+- Bicolor.
+- Multicolor.
+- Raíces de otro color.
+- Mechas.
+- Reflejos.
+- Personalizado.
+
+Cuando se seleccione personalizado, debe poder introducirse el color y, si resulta útil, elegirlo mediante un selector visual.
+
+## 9.2. Longitudes
+
+- Rapado.
+- Muy corto.
+- Corto.
+- A la altura de las orejas.
+- A la altura de la mandíbula.
+- A la altura del cuello.
+- A los hombros.
+- Por debajo de los hombros.
+- Media espalda.
+- Largo.
+- Muy largo.
+
+## 9.3. Texturas
+
+- Liso.
+- Ligeramente ondulado.
+- Ondulado.
+- Rizado.
+- Muy rizado.
+- Afro.
+- Encrespado.
+- Mixto.
+
+## 9.4. Flequillos
+
+- Sin flequillo.
+- Recto.
+- Desfilado.
+- De cortina.
+- Lateral.
+- Abierto.
+- Microflequillo.
+- Largo.
+- Asimétrico.
+- Curvado.
+- En V.
+- Irregular.
+- Personalizado.
+
+También debe poder especificarse su longitud:
+
+- Muy corto.
+- Corto.
+- A las cejas.
+- Por debajo de las cejas.
+- A los ojos.
+- A los pómulos.
+- Largo.
+
+## 9.5. Peinados
+
+- Suelto.
+- Coleta alta.
+- Coleta baja.
+- Coleta lateral.
+- Coletas dobles.
+- Moño alto.
+- Moño bajo.
+- Moño lateral.
+- Moños dobles.
+- Semirrecogido.
+- Trenzado.
+- Ondas.
+- Rizos definidos.
+- Bob.
+- Long bob.
+- Pixie.
+- Wolf cut.
+- Shag.
+- Capas.
+- Laterales rapados.
+- Recogido elaborado.
+- Otros.
+
+## 9.6. Recogidos
+
+Debe contemplar:
+
+- Recogido completo.
+- Semirrecogido.
+- Recogido alto.
+- Recogido bajo.
+- Recogido lateral.
+- Recogido pulido.
+- Recogido despeinado.
+- Recogido con trenzas.
+- Recogido con mechones sueltos.
+- Recogido elaborado.
+
+## 9.7. Coletas
+
+- Alta.
+- Baja.
+- Media.
+- Lateral.
+- Doble.
+- Múltiple.
+- Tirante.
+- Despeinada.
+- Con volumen.
+- Con mechones sueltos.
+- Trenzada.
+- Con accesorios.
+
+## 9.8. Trenzas
+
+- Clásica.
+- Francesa.
+- De raíz.
+- De espiga.
+- Holandesa.
+- De dos cabos.
+- De varias secciones.
+- Lateral.
+- Doble.
+- Múltiple.
+- Integrada en un recogido.
+- Con mechones sueltos.
+
+## 9.9. Moños
+
+- Alto.
+- Bajo.
+- Lateral.
+- Despeinado.
+- Pulido.
+- Clásico.
+- De bailarina.
+- Doble.
+- Con trenzas.
+- Con mechones sueltos.
+- Con accesorios.
+
+## 9.10. Cortes
+
+- Recto.
+- Desfilado.
+- Escalonado.
+- Asimétrico.
+- En capas.
+- Bob.
+- Long bob.
+- Pixie.
+- Shag.
+- Wolf cut.
+- Rapado.
+- Rapado parcial.
+- Degradado.
+- Otros.
+
+## 9.11. Capas y degradados
+
+- Sin capas.
+- Capas cortas.
+- Capas largas.
+- Capas progresivas.
+- Capas marcadas.
+- Desfilado.
+- Degradado.
+- Capas frontales.
+- Capas alrededor del rostro.
+- Personalizado.
+
+## 9.12. Volumen y acabados
+
+Volumen:
+
+- Bajo.
+- Medio.
+- Alto.
+- Muy alto.
+
+Acabados:
+
+- Natural.
+- Pulido.
+- Despeinado.
+- Húmedo.
+- Rígido.
+- Definido.
+- Con textura.
+- Con movimiento.
+
+## 9.13. Particiones
+
+- Raya central.
+- Raya lateral.
+- Raya lateral profunda.
+- Sin raya definida.
+- Otra.
+
+## 9.14. Pelucas y extensiones
+
+- Cabello natural.
+- Peluca.
+- Extensiones.
+- Postizos.
+- Complementos capilares.
+
+## 9.15. Accesorios para el cabello
+
+- Diademas.
+- Horquillas.
+- Pinzas.
+- Coleteros.
+- Lazos.
+- Pasadores.
+- Tocados.
+- Otros.
+
+## 9.16. Formularios dinámicos
+
+Los formularios deben mostrar únicamente los campos relevantes.
+
+Por ejemplo:
+
+Si se selecciona «Sin flequillo», no tiene sentido mostrar el selector de longitud del flequillo.
+
+Si se selecciona «Coleta», pueden aparecer opciones específicas para altura, posición y acabado.
+
+Debe existir una opción «Otro» o «Personalizado» en las categorías donde sea necesario.
+
+El usuario debe poder añadir etiquetas propias y ampliar los catálogos sin tener que modificar el código Python.
+
+---
+
+# 10. CATÁLOGOS EXTERNOS
+
+Los catálogos del módulo Pelo deben almacenarse en archivos JSON independientes.
+
+No quiero que todas las opciones estén escritas directamente dentro del código.
+
+Esto permitirá añadir categorías, características, sinónimos y etiquetas sin reconstruir el programa.
+
+Debe existir un cargador y validador de catálogos.
+
+Los archivos JSON deberán tener una estructura coherente y documentada.
+
+La aplicación deberá detectar errores en los catálogos y explicar qué archivo o dato presenta el problema.
+
+También deberá permitir ampliar los catálogos de forma segura.
+
+---
+
+# 11. INTERFAZ GRÁFICA
+
+Quiero una interfaz de escritorio para Windows.
+
+Debe ser clara, moderna, ordenada y cómoda.
+
+No quiero una ventana saturada ni formularios desorganizados.
+
+La interfaz inicial debe incluir:
+
+- Pantalla principal.
+- Acceso a la biblioteca visual.
+- Importación de fotografías.
+- Editor de regiones.
+- Módulo de Pelo.
+- Gestión de referencias.
+- Aprendizaje.
+- Búsqueda.
+- Configuración.
+- Estado de tareas.
+- Información de recursos.
+
+El diseño debe permitir incorporar los módulos futuros sin tener que reorganizar toda la aplicación.
+
+La navegación debe distinguir claramente entre funciones centrales y módulos especializados.
+
+Los formularios de Pelo deben aprovechar correctamente el espacio disponible, con desplegables y campos organizados.
+
+---
+
+# 12. INSTALADOR Y ACTUALIZADOR
+
+Ambos son obligatorios desde la primera versión.
+
+No quiero que la aplicación dependa de que el usuario tenga Python instalado.
+
+## 12.1. Instalador inicial
+
+Debe generarse:
+
+`MotorLocal_Instalador.exe`
+
+Se puede utilizar Inno Setup o una alternativa técnicamente justificada.
+
+El instalador debe:
+
+- Permitir elegir la ubicación de instalación.
+- Instalar el ejecutable.
+- Instalar los recursos necesarios.
+- Instalar el módulo Pelo.
+- Instalar los catálogos JSON.
+- Crear la estructura inicial de datos.
+- Crear accesos directos.
+- Registrar la versión instalada.
+- Permitir desinstalar la aplicación.
+
+Los datos personales deben almacenarse fuera de los archivos del programa.
+
+No deben guardarse dentro de `Program Files` si ello puede ocasionar problemas de permisos o pérdida de información durante una actualización.
+
+La desinstalación deberá conservar los datos personales por defecto, ofreciendo una opción específica para eliminarlos si el usuario así lo decide.
+
+## 12.2. Actualizador independiente
+
+Debe generarse:
+
+`MotorLocal_Actualizador.exe`
+
+Este programa será el encargado de gestionar las actualizaciones futuras.
+
+No quiero tener que reinstalar todo MotorLocal cada vez que se incorpore un módulo.
+
+## 12.3. Actualizaciones modulares
+
+Ejemplos:
+
+- `MotorLocal_Actualizacion_0.2.exe`: incorpora Uñas.
+- `MotorLocal_Actualizacion_0.3.exe`: incorpora Vestuario.
+- `MotorLocal_Actualizacion_0.4.exe`: incorpora Calzado.
+
+Y así sucesivamente.
+
+Cada actualización debe incluir únicamente los archivos nuevos o modificados necesarios.
+
+No debe reinstalar innecesariamente todos los componentes.
+
+## 12.4. Funcionamiento del actualizador
+
+Debe:
+
+1. Detectar la instalación existente.
+2. Leer la versión instalada.
+3. Comprobar la compatibilidad.
+4. Validar el paquete.
+5. Realizar una copia de seguridad.
+6. Cerrar MotorLocal de forma segura.
+7. Instalar los archivos necesarios.
+8. Ejecutar las migraciones correspondientes.
+9. Crear las bases de datos de los módulos nuevos cuando proceda.
+10. Registrar las versiones.
+11. Verificar el resultado.
+12. Recuperar el estado anterior si algo falla.
+
+## 12.5. Protección de datos
+
+Las actualizaciones no deben eliminar ni sobrescribir:
+
+- Fotografías originales.
+- Recortes.
+- Máscaras.
+- Miniaturas válidas.
+- Referencias.
+- Etiquetas personalizadas.
+- Ejemplos de aprendizaje.
+- Bases de datos.
+- Configuración del usuario.
+
+Las migraciones deben ser seguras y contar con copias de seguridad.
+
+## 12.6. Manifiestos de actualización
+
+Cada paquete deberá incluir un manifiesto con:
+
+- Versión de origen compatible.
+- Versión de destino.
+- Archivos nuevos.
+- Archivos modificados.
+- Dependencias.
+- Módulo incorporado o actualizado.
+- Migraciones necesarias.
+- Versiones de bases de datos afectadas.
+- Comprobaciones de integridad.
+
+## 12.7. Actualizador de prueba en la versión 0.1
+
+La versión inicial debe incluir el sistema de actualización y permitir probarlo mediante paquetes de prueba.
+
+No quiero dejar el diseño del actualizador para cuando llegue la versión 0.2.
+
+Debe comprobarse desde el principio que puede instalar una actualización modular sin perder los datos existentes.
+
+---
+
+# 13. TECNOLOGÍAS Y ORGANIZACIÓN
+
+Propón una combinación tecnológica adecuada para Windows y para el hardware descrito.
+
+Como punto de partida, valora:
+
+- Python.
+- PySide6 para la interfaz gráfica.
+- SQLite para las bases de datos.
+- JSON para los catálogos.
+- Pillow y otras bibliotecas eficientes para imágenes.
+- PyInstaller para generar ejecutables.
+- Inno Setup para el instalador.
+- Herramientas de pruebas automatizadas.
+
+Puedes proponer alternativas si existe una razón técnica clara.
+
+Evita dependencias innecesarias.
+
+El proyecto debe poder desarrollarse y compilarse desde un entorno de desarrollo convencional en Windows.
+
+---
+
+# 14. ESTRUCTURA DE ARCHIVOS
+
+Quiero que revises y mejores la siguiente estructura.
+
+No tienes que conservar archivos innecesarios ni crear archivos vacíos. Debes justificar cualquier modificación.
+
+La estructura inicial propuesta es:
+
+```text
+MotorLocal/
+│
+├── main.py
+├── README.md
+├── requirements.txt
+├── pyproject.toml
+├── .gitignore
+│
+├── src/
+│   └── motorlocal/
+│       ├── __init__.py
+│       ├── app.py
+│       ├── config.py
+│       │
+│       ├── core/
+│       │   ├── __init__.py
+│       │   ├── module_manager.py
+│       │   ├── resource_manager.py
+│       │   ├── task_manager.py
+│       │   ├── image_importer.py
+│       │   ├── image_hash.py
+│       │   ├── image_optimizer.py
+│       │   ├── visual_library.py
+│       │   ├── region_editor.py
+│       │   ├── mask_manager.py
+│       │   ├── reference_manager.py
+│       │   ├── learning_manager.py
+│       │   ├── description_parser.py
+│       │   ├── search_engine.py
+│       │   ├── catalog_loader.py
+│       │   ├── backup_manager.py
+│       │   ├── update_manager.py
+│       │   └── logger.py
+│       │
+│       ├── database/
+│       │   ├── __init__.py
+│       │   ├── connection.py
+│       │   ├── schema.py
+│       │   ├── migrations.py
+│       │   └── repositories.py
+│       │
+│       ├── modules/
+│       │   └── pelo/
+│       │       ├── __init__.py
+│       │       ├── module.py
+│       │       ├── classifier.py
+│       │       ├── forms.py
+│       │       └── catalogs/
+│       │           ├── catalogo_principal.json
+│       │           ├── colores.json
+│       │           ├── longitudes.json
+│       │           ├── texturas.json
+│       │           ├── flequillos.json
+│       │           ├── peinados.json
+│       │           ├── recogidos.json
+│       │           ├── coletas.json
+│       │           ├── trenzas.json
+│       │           ├── moños.json
+│       │           ├── cortes.json
+│       │           ├── capas_y_degradados.json
+│       │           ├── volumen_y_acabados.json
+│       │           ├── particiones.json
+│       │           ├── pelucas_y_extensiones.json
+│       │           ├── accesorios.json
+│       │           └── sinonimos.json
+│       │
+│       ├── ui/
+│       │   ├── __init__.py
+│       │   ├── main_window.py
+│       │   ├── home_view.py
+│       │   ├── library_view.py
+│       │   ├── import_view.py
+│       │   ├── region_editor_view.py
+│       │   ├── hair_view.py
+│       │   ├── reference_view.py
+│       │   ├── search_view.py
+│       │   ├── learning_view.py
+│       │   ├── settings_view.py
+│       │   └── styles/
+│       │       └── main.qss
+│       │
+│       └── utils/
+│           ├── __init__.py
+│           ├── paths.py
+│           ├── validators.py
+│           └── memory_utils.py
+│
+├── installer/
+│   ├── MotorLocal.iss
+│   └── assets/
+│       └── icon.ico
+│
+├── updater/
+│   ├── updater_main.py
+│   ├── package_builder.py
+│   ├── package_validator.py
+│   ├── version_manager.py
+│   └── rollback_manager.py
+│
+├── scripts/
+│   ├── preparar_entorno.bat
+│   ├── ejecutar_desarrollo.bat
+│   ├── compilar_exe.bat
+│   ├── compilar_instalador.bat
+│   ├── compilar_actualizador.bat
+│   └── compilar_todo.bat
+│
+├── build/
+│   ├── MotorLocal.spec
+│   └── MotorLocal_Actualizador.spec
+│
+├── tests/
+│   ├── test_database.py
+│   ├── test_image_import.py
+│   ├── test_duplicates.py
+│   ├── test_regions.py
+│   ├── test_masks.py
+│   ├── test_visual_library.py
+│   ├── test_hair_catalogs.py
+│   ├── test_hair_classification.py
+│   ├── test_search.py
+│   ├── test_learning.py
+│   ├── test_backups.py
+│   ├── test_resources.py
+│   ├── test_task_manager.py
+│   └── test_updates.py
+│
+└── .github/
+    └── workflows/
+        └── compilar-windows.yml
+```
+
+Esta estructura es una propuesta inicial, no una obligación inamovible.
+
+Debes revisar si hacen falta archivos adicionales para:
+
+- Gestor de bases de datos modulares.
+- Migraciones independientes.
+- Repositorios específicos de Pelo.
+- Registro de módulos.
+- Gestión de paquetes de actualización.
+- Pruebas de integridad.
+- Administración de recursos.
+- Configuración.
+- Copias de seguridad.
+
+Los archivos de datos generados durante el uso de la aplicación no deben incluirse dentro del repositorio de código.
+
+Las bases de datos y la biblioteca visual deben crearse en el entorno de datos del usuario durante la instalación o el primer inicio.
+
+No incluyas carpetas de modelos de inteligencia artificial en esta primera versión si no son necesarias.
+
+---
+
+# 15. PRUEBAS OBLIGATORIAS
+
+No quiero que el proyecto se limite a compilar.
+
+Debe incluir pruebas reales de funcionamiento.
+
+Como mínimo:
+
+## Motor central
+
+- Inicio de la aplicación.
+- Carga de configuración.
+- Registro de módulos.
+- Carga bajo demanda.
+- Gestión de errores.
+
+## Biblioteca visual
+
+- Importación de imágenes.
+- Detección de duplicados.
+- Conservación del original.
+- Creación de miniaturas.
+- Creación de recortes.
+- Creación de máscaras.
+- Relación entre original y referencias.
+
+## Módulo Pelo
+
+- Carga de catálogos.
+- Validación de JSON.
+- Clasificación.
+- Campos personalizados.
+- Etiquetas.
+- Sinónimos.
+- Guardado de referencias.
+- Recuperación de referencias.
+
+## Aprendizaje y búsqueda
+
+- Guardado de ejemplos.
+- Recuperación de ejemplos.
+- Búsqueda por características.
+- Interpretación de descripciones.
+- Tratamiento de campos no especificados.
+- Confirmación de descripciones ambiguas.
+
+## Bases de datos modulares
+
+Comprobar específicamente:
+
+1. Que se crea `motor_central.db`.
+2. Que se crea `pelo.db`.
+3. Que no se crean las bases de datos de los módulos futuros.
+4. Que no se abren bases de datos de módulos no instalados.
+5. Que las búsquedas de Pelo consultan únicamente la base correspondiente.
+6. Que las conexiones se gestionan correctamente.
+7. Que las migraciones funcionan.
+8. Que cada base tiene su propio versionado.
+9. Que las copias de seguridad son válidas.
+10. Que los datos se conservan tras una actualización.
+
+## Administrador de recursos
+
+- Medición de memoria.
+- Control de tareas.
+- Límites de simultaneidad.
+- Cancelación.
+- Liberación de recursos.
+- Gestión de imágenes grandes.
+- Comportamiento ante falta de memoria.
+- Interfaz receptiva durante operaciones.
+
+## Instalador y actualizador
+
+- Instalación limpia.
+- Creación de estructura de datos.
+- Desinstalación.
+- Conservación de datos personales.
+- Detección de versiones.
+- Validación de paquetes.
+- Instalación de módulos.
+- Migraciones.
+- Copias de seguridad.
+- Recuperación tras fallos.
+- Conservación de referencias y fotografías.
+
+No des por superada una prueba simplemente porque el código no presenta errores de sintaxis.
+
+---
+
+# 16. FORMA DE TRABAJO CONTIGO
+
+Yo no soy programador, por lo que necesito que me guíes de forma ordenada.
+
+Quiero trabajar archivo por archivo.
+
+El proyecto se alojará en GitHub y yo iré creando los archivos y pegando el contenido que me proporciones.
+
+Por tanto, debes seguir estas reglas:
+
+## Antes de programar
+
+Primero debes entregarme:
+
+1. Arquitectura definitiva propuesta.
+2. Árbol de archivos revisado.
+3. Inventario de todos los archivos.
+4. Explicación de la función de cada archivo.
+5. Dependencias.
+6. Tecnologías elegidas.
+7. Diseño del motor central.
+8. Diseño del administrador de recursos.
+9. Diseño del gestor de tareas.
+10. Diseño de la biblioteca visual.
+11. Diseño del aprendizaje.
+12. Diseño de las bases de datos modulares.
+13. Diseño del instalador.
+14. Diseño del actualizador.
+15. Orden recomendado de construcción.
+16. Plan de pruebas.
+
+Debes explicar cualquier cambio respecto al árbol inicial.
+
+**No empieces a generar archivos hasta que yo apruebe este diseño.**
+
+## Durante la construcción
+
+Cuando comencemos a programar, quiero que trabajes preferiblemente de uno en uno.
+
+Para cada archivo debes proporcionarme:
+
+- Nombre exacto.
+- Ruta exacta dentro del repositorio de GitHub.
+- Función que cumple.
+- Dependencias.
+- Código completo.
+- Instrucciones para crearlo.
+- Forma de comprobar que funciona.
+
+El contenido debe estar completo y listo para copiar.
+
+No quiero fragmentos que tenga que combinar manualmente.
+
+Si modificas un archivo que ya me has entregado, debes proporcionarme el archivo completo actualizado, no solamente las líneas que cambian.
+
+Después de cada archivo, espera mi confirmación antes de continuar, salvo que yo autorice expresamente entregar varios juntos.
+
+Mantén una lista de seguimiento que indique:
+
+- Archivos terminados.
+- Archivos pendientes.
+- Archivos modificados.
+- Pruebas realizadas.
+- Problemas detectados.
+- Próximo archivo que corresponde crear.
+
+No avances suponiendo que he creado correctamente un archivo si todavía no te lo he confirmado.
+
+---
+
+# 17. REQUISITOS DE CALIDAD
+
+Quiero que el resultado sea un proyecto profesional y coherente.
+
+No sacrifiques la arquitectura por terminar rápidamente.
+
+Evita:
+
+- Código duplicado.
+- Archivos innecesarios.
+- Dependencias excesivas.
+- Funciones ficticias.
+- Botones que no hagan nada.
+- Catálogos incompletos.
+- Bases de datos monolíticas.
+- Conexiones permanentes innecesarias.
+- Consumo elevado de memoria.
+- Actualizaciones que sobrescriban datos.
+- Reconocimiento automático ficticio.
+- Funciones que dependan de Internet sin necesidad.
+
+Quiero que cada módulo futuro pueda añadirse sin tener que modificar continuamente el motor central.
+
+La arquitectura debe permitir que MotorLocal crezca durante las siguientes versiones sin perder compatibilidad con los datos anteriores.
+
+---
+
+# 18. PRIMER ENCARGO
+
+Tu primer trabajo no consiste en programar todavía.
+
+Quiero que estudies todo el proyecto y me presentes una propuesta técnica completa.
+
+Debes revisar especialmente:
+
+- Si la arquitectura es viable.
+- Si la separación entre motor central y módulos está bien planteada.
+- Si SQLite modular es adecuado.
+- Cómo gestionarás las conexiones bajo demanda.
+- Cómo evitarás abrir bases de datos innecesarias.
+- Cómo compartirás la biblioteca visual.
+- Cómo gestionarás los identificadores y las relaciones entre originales y referencias.
+- Cómo funcionará el aprendizaje progresivo.
+- Cómo controlarás los recursos del ordenador.
+- Cómo construirás el instalador.
+- Cómo funcionará el actualizador independiente.
+- Cómo se conservarán los datos durante las actualizaciones.
+
+Si detectas errores, contradicciones o mejoras importantes, debes señalarlos y proponer soluciones antes de empezar.
+
+No elimines requisitos importantes por simplificar el desarrollo.
+
+No conviertas el proyecto en una aplicación distinta de la que he descrito.
+
+**Recuerda: estamos construyendo MotorLocal 0.1, formado exclusivamente por un motor central funcional y el módulo de Pelo, pero con una arquitectura preparada para incorporar progresivamente los otros seis módulos mediante actualizaciones independientes.**
+
+Primero quiero el diseño completo. Después, cuando lo apruebe, empezaremos a construirlo archivo por archivo.

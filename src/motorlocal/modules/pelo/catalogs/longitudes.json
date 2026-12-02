@@ -1,0 +1,50 @@
+{
+  "catalog_id": "hair_longitudes",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Rapado"
+    },
+    {
+      "id": "item_002",
+      "label": "Muy corto"
+    },
+    {
+      "id": "item_003",
+      "label": "Corto"
+    },
+    {
+      "id": "item_004",
+      "label": "A la altura de las orejas"
+    },
+    {
+      "id": "item_005",
+      "label": "A la altura de la mandíbula"
+    },
+    {
+      "id": "item_006",
+      "label": "A la altura del cuello"
+    },
+    {
+      "id": "item_007",
+      "label": "A los hombros"
+    },
+    {
+      "id": "item_008",
+      "label": "Por debajo de los hombros"
+    },
+    {
+      "id": "item_009",
+      "label": "Media espalda"
+    },
+    {
+      "id": "item_010",
+      "label": "Largo"
+    },
+    {
+      "id": "item_011",
+      "label": "Muy largo"
+    }
+  ]
+}

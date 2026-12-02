@@ -1,0 +1,42 @@
+{
+  "catalog_id": "hair_fields",
+  "version": 1,
+  "items": [
+    {
+      "id": "color",
+      "label": "Color"
+    },
+    {
+      "id": "longitud",
+      "label": "Longitud"
+    },
+    {
+      "id": "textura",
+      "label": "Textura"
+    },
+    {
+      "id": "flequillo",
+      "label": "Flequillo"
+    },
+    {
+      "id": "peinado",
+      "label": "Peinado"
+    },
+    {
+      "id": "corte",
+      "label": "Corte"
+    },
+    {
+      "id": "volumen",
+      "label": "Volumen"
+    },
+    {
+      "id": "acabado",
+      "label": "Acabado"
+    },
+    {
+      "id": "particion",
+      "label": "Particion"
+    }
+  ]
+}

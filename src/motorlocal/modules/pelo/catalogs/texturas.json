@@ -1,0 +1,38 @@
+{
+  "catalog_id": "hair_texturas",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Liso"
+    },
+    {
+      "id": "item_002",
+      "label": "Ligeramente ondulado"
+    },
+    {
+      "id": "item_003",
+      "label": "Ondulado"
+    },
+    {
+      "id": "item_004",
+      "label": "Rizado"
+    },
+    {
+      "id": "item_005",
+      "label": "Muy rizado"
+    },
+    {
+      "id": "item_006",
+      "label": "Afro"
+    },
+    {
+      "id": "item_007",
+      "label": "Encrespado"
+    },
+    {
+      "id": "item_008",
+      "label": "Mixto"
+    }
+  ]
+}

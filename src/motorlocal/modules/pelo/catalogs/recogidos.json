@@ -1,0 +1,46 @@
+{
+  "catalog_id": "hair_recogidos",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Recogido completo"
+    },
+    {
+      "id": "item_002",
+      "label": "Semirrecogido"
+    },
+    {
+      "id": "item_003",
+      "label": "Recogido alto"
+    },
+    {
+      "id": "item_004",
+      "label": "Recogido bajo"
+    },
+    {
+      "id": "item_005",
+      "label": "Recogido lateral"
+    },
+    {
+      "id": "item_006",
+      "label": "Recogido pulido"
+    },
+    {
+      "id": "item_007",
+      "label": "Recogido despeinado"
+    },
+    {
+      "id": "item_008",
+      "label": "Recogido con trenzas"
+    },
+    {
+      "id": "item_009",
+      "label": "Recogido con mechones sueltos"
+    },
+    {
+      "id": "item_010",
+      "label": "Recogido elaborado"
+    }
+  ]
+}

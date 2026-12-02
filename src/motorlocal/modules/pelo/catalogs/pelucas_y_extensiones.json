@@ -1,0 +1,26 @@
+{
+  "catalog_id": "hair_pelucas_y_extensiones",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Cabello natural"
+    },
+    {
+      "id": "item_002",
+      "label": "Peluca"
+    },
+    {
+      "id": "item_003",
+      "label": "Extensiones"
+    },
+    {
+      "id": "item_004",
+      "label": "Postizos"
+    },
+    {
+      "id": "item_005",
+      "label": "Complementos capilares"
+    }
+  ]
+}

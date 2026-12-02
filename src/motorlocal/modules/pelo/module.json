@@ -1,0 +1,7 @@
+{
+  "id": "pelo",
+  "name": "Pelo",
+  "version": "0.1.0",
+  "engine_min": "0.1.0",
+  "database": "modulos/pelo.db"
+}

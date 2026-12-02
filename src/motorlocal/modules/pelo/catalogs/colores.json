@@ -1,0 +1,114 @@
+{
+  "catalog_id": "hair_colores",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Negro"
+    },
+    {
+      "id": "item_002",
+      "label": "Negro azulado"
+    },
+    {
+      "id": "item_003",
+      "label": "Castaño muy oscuro"
+    },
+    {
+      "id": "item_004",
+      "label": "Castaño oscuro"
+    },
+    {
+      "id": "item_005",
+      "label": "Castaño medio"
+    },
+    {
+      "id": "item_006",
+      "label": "Castaño claro"
+    },
+    {
+      "id": "item_007",
+      "label": "Rubio oscuro"
+    },
+    {
+      "id": "item_008",
+      "label": "Rubio medio"
+    },
+    {
+      "id": "item_009",
+      "label": "Rubio claro"
+    },
+    {
+      "id": "item_010",
+      "label": "Rubio dorado"
+    },
+    {
+      "id": "item_011",
+      "label": "Rubio ceniza"
+    },
+    {
+      "id": "item_012",
+      "label": "Rubio platino"
+    },
+    {
+      "id": "item_013",
+      "label": "Rubio beige"
+    },
+    {
+      "id": "item_014",
+      "label": "Rubio miel"
+    },
+    {
+      "id": "item_015",
+      "label": "Rubio cobrizo"
+    },
+    {
+      "id": "item_016",
+      "label": "Pelirrojo"
+    },
+    {
+      "id": "item_017",
+      "label": "Cobrizo"
+    },
+    {
+      "id": "item_018",
+      "label": "Caoba"
+    },
+    {
+      "id": "item_019",
+      "label": "Gris"
+    },
+    {
+      "id": "item_020",
+      "label": "Blanco"
+    },
+    {
+      "id": "item_021",
+      "label": "Canoso"
+    },
+    {
+      "id": "item_022",
+      "label": "Fantasía"
+    },
+    {
+      "id": "item_023",
+      "label": "Bicolor"
+    },
+    {
+      "id": "item_024",
+      "label": "Multicolor"
+    },
+    {
+      "id": "item_025",
+      "label": "Mechas"
+    },
+    {
+      "id": "item_026",
+      "label": "Reflejos"
+    },
+    {
+      "id": "item_027",
+      "label": "Personalizado"
+    }
+  ]
+}

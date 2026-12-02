@@ -1,0 +1,20 @@
+{
+  "catalog_id": "hair_synonyms",
+  "version": 1,
+  "items": [
+    {
+      "id": "coleta",
+      "label": "coleta",
+      "synonyms": [
+        "cola de caballo"
+      ]
+    },
+    {
+      "id": "castano_oscuro",
+      "label": "castaño oscuro",
+      "synonyms": [
+        "marrón oscuro"
+      ]
+    }
+  ]
+}

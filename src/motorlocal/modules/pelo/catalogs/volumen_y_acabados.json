@@ -1,0 +1,54 @@
+{
+  "catalog_id": "hair_volumen_y_acabados",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Bajo"
+    },
+    {
+      "id": "item_002",
+      "label": "Medio"
+    },
+    {
+      "id": "item_003",
+      "label": "Alto"
+    },
+    {
+      "id": "item_004",
+      "label": "Muy alto"
+    },
+    {
+      "id": "item_005",
+      "label": "Natural"
+    },
+    {
+      "id": "item_006",
+      "label": "Pulido"
+    },
+    {
+      "id": "item_007",
+      "label": "Despeinado"
+    },
+    {
+      "id": "item_008",
+      "label": "Húmedo"
+    },
+    {
+      "id": "item_009",
+      "label": "Rígido"
+    },
+    {
+      "id": "item_010",
+      "label": "Definido"
+    },
+    {
+      "id": "item_011",
+      "label": "Con textura"
+    },
+    {
+      "id": "item_012",
+      "label": "Con movimiento"
+    }
+  ]
+}

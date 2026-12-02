@@ -1,0 +1,54 @@
+{
+  "catalog_id": "hair_trenzas",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Clásica"
+    },
+    {
+      "id": "item_002",
+      "label": "Francesa"
+    },
+    {
+      "id": "item_003",
+      "label": "De raíz"
+    },
+    {
+      "id": "item_004",
+      "label": "De espiga"
+    },
+    {
+      "id": "item_005",
+      "label": "Holandesa"
+    },
+    {
+      "id": "item_006",
+      "label": "De dos cabos"
+    },
+    {
+      "id": "item_007",
+      "label": "De varias secciones"
+    },
+    {
+      "id": "item_008",
+      "label": "Lateral"
+    },
+    {
+      "id": "item_009",
+      "label": "Doble"
+    },
+    {
+      "id": "item_010",
+      "label": "Múltiple"
+    },
+    {
+      "id": "item_011",
+      "label": "Integrada en un recogido"
+    },
+    {
+      "id": "item_012",
+      "label": "Con mechones sueltos"
+    }
+  ]
+}

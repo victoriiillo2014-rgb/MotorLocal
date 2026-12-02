@@ -1,0 +1,62 @@
+{
+  "catalog_id": "hair_cortes",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Recto"
+    },
+    {
+      "id": "item_002",
+      "label": "Desfilado"
+    },
+    {
+      "id": "item_003",
+      "label": "Escalonado"
+    },
+    {
+      "id": "item_004",
+      "label": "Asimétrico"
+    },
+    {
+      "id": "item_005",
+      "label": "En capas"
+    },
+    {
+      "id": "item_006",
+      "label": "Bob"
+    },
+    {
+      "id": "item_007",
+      "label": "Long bob"
+    },
+    {
+      "id": "item_008",
+      "label": "Pixie"
+    },
+    {
+      "id": "item_009",
+      "label": "Shag"
+    },
+    {
+      "id": "item_010",
+      "label": "Wolf cut"
+    },
+    {
+      "id": "item_011",
+      "label": "Rapado"
+    },
+    {
+      "id": "item_012",
+      "label": "Rapado parcial"
+    },
+    {
+      "id": "item_013",
+      "label": "Degradado"
+    },
+    {
+      "id": "item_014",
+      "label": "Otros"
+    }
+  ]
+}

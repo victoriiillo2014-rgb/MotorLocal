@@ -1,0 +1,54 @@
+{
+  "catalog_id": "hair_coletas",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Alta"
+    },
+    {
+      "id": "item_002",
+      "label": "Baja"
+    },
+    {
+      "id": "item_003",
+      "label": "Media"
+    },
+    {
+      "id": "item_004",
+      "label": "Lateral"
+    },
+    {
+      "id": "item_005",
+      "label": "Doble"
+    },
+    {
+      "id": "item_006",
+      "label": "Múltiple"
+    },
+    {
+      "id": "item_007",
+      "label": "Tirante"
+    },
+    {
+      "id": "item_008",
+      "label": "Despeinada"
+    },
+    {
+      "id": "item_009",
+      "label": "Con volumen"
+    },
+    {
+      "id": "item_010",
+      "label": "Con mechones sueltos"
+    },
+    {
+      "id": "item_011",
+      "label": "Trenzada"
+    },
+    {
+      "id": "item_012",
+      "label": "Con accesorios"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "catalog_id": "hair_flequillos",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Sin flequillo"
+    },
+    {
+      "id": "item_002",
+      "label": "Recto"
+    },
+    {
+      "id": "item_003",
+      "label": "Desfilado"
+    },
+    {
+      "id": "item_004",
+      "label": "De cortina"
+    },
+    {
+      "id": "item_005",
+      "label": "Lateral"
+    },
+    {
+      "id": "item_006",
+      "label": "Abierto"
+    },
+    {
+      "id": "item_007",
+      "label": "Microflequillo"
+    },
+    {
+      "id": "item_008",
+      "label": "Largo"
+    },
+    {
+      "id": "item_009",
+      "label": "Asimétrico"
+    },
+    {
+      "id": "item_010",
+      "label": "Curvado"
+    },
+    {
+      "id": "item_011",
+      "label": "En V"
+    },
+    {
+      "id": "item_012",
+      "label": "Irregular"
+    },
+    {
+      "id": "item_013",
+      "label": "Personalizado"
+    }
+  ]
+}

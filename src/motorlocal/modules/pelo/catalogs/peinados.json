@@ -1,0 +1,94 @@
+{
+  "catalog_id": "hair_peinados",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Suelto"
+    },
+    {
+      "id": "item_002",
+      "label": "Coleta alta"
+    },
+    {
+      "id": "item_003",
+      "label": "Coleta baja"
+    },
+    {
+      "id": "item_004",
+      "label": "Coleta lateral"
+    },
+    {
+      "id": "item_005",
+      "label": "Coletas dobles"
+    },
+    {
+      "id": "item_006",
+      "label": "Moño alto"
+    },
+    {
+      "id": "item_007",
+      "label": "Moño bajo"
+    },
+    {
+      "id": "item_008",
+      "label": "Moño lateral"
+    },
+    {
+      "id": "item_009",
+      "label": "Moños dobles"
+    },
+    {
+      "id": "item_010",
+      "label": "Semirrecogido"
+    },
+    {
+      "id": "item_011",
+      "label": "Trenzado"
+    },
+    {
+      "id": "item_012",
+      "label": "Ondas"
+    },
+    {
+      "id": "item_013",
+      "label": "Rizos definidos"
+    },
+    {
+      "id": "item_014",
+      "label": "Bob"
+    },
+    {
+      "id": "item_015",
+      "label": "Long bob"
+    },
+    {
+      "id": "item_016",
+      "label": "Pixie"
+    },
+    {
+      "id": "item_017",
+      "label": "Wolf cut"
+    },
+    {
+      "id": "item_018",
+      "label": "Shag"
+    },
+    {
+      "id": "item_019",
+      "label": "Capas"
+    },
+    {
+      "id": "item_020",
+      "label": "Laterales rapados"
+    },
+    {
+      "id": "item_021",
+      "label": "Recogido elaborado"
+    },
+    {
+      "id": "item_022",
+      "label": "Otros"
+    }
+  ]
+}

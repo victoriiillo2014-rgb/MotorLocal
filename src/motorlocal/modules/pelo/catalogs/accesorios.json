@@ -1,0 +1,38 @@
+{
+  "catalog_id": "hair_accesorios",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Diademas"
+    },
+    {
+      "id": "item_002",
+      "label": "Horquillas"
+    },
+    {
+      "id": "item_003",
+      "label": "Pinzas"
+    },
+    {
+      "id": "item_004",
+      "label": "Coleteros"
+    },
+    {
+      "id": "item_005",
+      "label": "Lazos"
+    },
+    {
+      "id": "item_006",
+      "label": "Pasadores"
+    },
+    {
+      "id": "item_007",
+      "label": "Tocados"
+    },
+    {
+      "id": "item_008",
+      "label": "Otros"
+    }
+  ]
+}
