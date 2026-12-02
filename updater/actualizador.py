@@ -110,9 +110,9 @@ def extract_verified_package(archive_path, stage, files):
             info = infos[name]
             if info.file_size != expected_size:
                 raise RuntimeError(
-                    f"El tamaño interno del ZIP no coincide para: {name}\\n"
-                    f"Tamaño esperado: {expected_size} bytes\\n"
-                    f"Tamaño indicado por el ZIP: {info.file_size} bytes\\n"
+                    f"El tamaño interno del ZIP no coincide para: {name}\n"
+                    f"Tamaño esperado: {expected_size} bytes\n"
+                    f"Tamaño indicado por el ZIP: {info.file_size} bytes\n"
                     "El paquete se ha rechazado; no se ha instalado ningún archivo."
                 )
             dest = stage / rel
@@ -123,11 +123,11 @@ def extract_verified_package(archive_path, stage, files):
             received_sha = digest(dest)
             if received_size != expected_size or received_sha != expected_sha:
                 raise RuntimeError(
-                    f"Falló la verificación del archivo: {name}\\n"
-                    f"Tamaño esperado: {expected_size} bytes\\n"
-                    f"Tamaño recibido: {received_size} bytes\\n"
-                    f"SHA-256 esperado: {expected_sha}\\n"
-                    f"SHA-256 recibido: {received_sha}\\n"
+                    f"Falló la verificación del archivo: {name}\n"
+                    f"Tamaño esperado: {expected_size} bytes\n"
+                    f"Tamaño recibido: {received_size} bytes\n"
+                    f"SHA-256 esperado: {expected_sha}\n"
+                    f"SHA-256 recibido: {received_sha}\n"
                     "El paquete se ha rechazado; no se ha instalado ningún archivo."
                 )
 
