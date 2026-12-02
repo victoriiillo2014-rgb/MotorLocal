@@ -101,6 +101,10 @@ def visible_fields(attributes):
 def filtered_options(field, options, attributes):
     """Evita ofrecer valores incompatibles y no altera los catálogos originales."""
     values = list(options)
+    if field == "Tipo de flequillo":
+        values = [value for value in values if value.casefold() != "sin flequillo"]
+    elif field == "Tipo de capas y degradados":
+        values = [value for value in values if value.casefold() != "sin capas"]
     if field == "Peinado":
         excluded = ("coleta alta", "coleta baja", "coleta lateral", "coletas dobles",
                     "moño alto", "moño bajo", "moño lateral", "moños dobles", "trenzado")
