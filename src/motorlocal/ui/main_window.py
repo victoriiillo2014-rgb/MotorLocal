@@ -339,32 +339,19 @@ class MainWindow(QMainWindow):
             )
 
     def run_local_exam(self):
-        # El examen trabaja sobre una fotografía que ya está en la biblioteca.
-        # No abre el selector/importador de archivos: primero se selecciona
-        # la imagen en la lista principal de MotorLocal.
-        item = self.list.currentItem()
-        if not item:
-            QMessageBox.information(
-                self,
-                "Selecciona una fotografía",
-                "Selecciona primero en la biblioteca la fotografía que quieres examinar.",
-            )
+        # El examen es independiente de la biblioteca: el usuario puede
+        # seleccionar cualquier fotografía y MotorLocal la examina.
+        image_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Examen local · Elige una fotografía para examinar",
+            "",
+            "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)",
+        )
+        if not image_path:
             return
 
-        image_id = item.data(Qt.ItemDataRole.UserRole)
-        row = self.central.execute(
-            "SELECT relative_path FROM images WHERE image_id=?", (image_id,)
-        ).fetchone()
-        if not row:
-            QMessageBox.critical(
-                self, "Imagen no encontrada",
-                "No se localizó el original en la biblioteca de MotorLocal.",
-            )
-            return
-        image_path = str(self.root / row["relative_path"])
-
-        # El usuario delimita el cabello de la foto que quiere examinar.
-        # No se analiza la imagen completa ni se usa el fondo como evidencia.
+        # Para evitar que el fondo contamine el análisis, se delimita el pelo
+        # en el editor. Aquí no se piden características: eso lo hace el motor.
         exam_id = "exam_" + uuid4().hex[:12]
         editor = HairMaskEditor(Path(image_path), self.root, exam_id, self)
         if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
@@ -375,8 +362,7 @@ class MainWindow(QMainWindow):
             hair_db = self.dbs.module("pelo")
             if self.hair is None:
                 self.hair = HairService(hair_db)
-            # Solo se comparan recortes de cabello guardados. Las fichas antiguas
-            # sin crop_path no se consideran evidencia válida.
+            # Solo se comparan recortes de cabello guardados como referencias.
             hair_rows = hair_db.execute(
                 "SELECT reference_id, attributes_json, crop_path FROM hair_references "
                 "WHERE crop_path IS NOT NULL AND crop_path != ''"
@@ -403,14 +389,14 @@ class MainWindow(QMainWindow):
         if not references:
             QMessageBox.information(
                 self,
-                "Faltan recortes de referencia",
-                "No hay referencias de Pelo con máscara y recorte guardados. "
-                "Vuelve a clasificar algunas fotografías antes de realizar el examen.",
+                "Faltan referencias",
+                "Todavía no hay recortes de Pelo clasificados con los que comparar. "
+                "Primero clasifica algunas fotografías desde la biblioteca.",
             )
             return
 
         self.exam_button.setEnabled(False)
-        self.status.setText("Examen local: comparando recortes de cabello…")
+        self.status.setText("Examen local: revisando la fotografía…")
         self.exam_worker = ExamWorker(
             str(analysis_path), references, self, display_path=image_path
         )
