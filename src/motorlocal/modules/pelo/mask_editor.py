@@ -166,7 +166,7 @@ class HairMaskEditor(QDialog):
         canvas_max_height = max(180, min(460, int(height * 0.52)))
         self.canvas.setMinimumHeight(160)
         self.canvas.setMaximumHeight(canvas_max_height)
-        layout.addWidget(self.canvas, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.canvas, 1)
 
         tools = QGridLayout()
         tools.setHorizontalSpacing(8)
