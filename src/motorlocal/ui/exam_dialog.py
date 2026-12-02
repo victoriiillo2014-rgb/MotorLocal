@@ -178,6 +178,8 @@ class ExamResultDialog(QDialog):
                 catalog = load_catalog(catalog_dir / filename)
                 options = [item["label"] for item in catalog["items"]]
                 catalogs[field_name] = filtered_options(field_name, options, {})
+                if field_name == "Peinado":
+                    catalogs[field_name].extend(["Coleta", "Trenza", "Moño"])
             except Exception:
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
@@ -255,7 +257,10 @@ class ExamResultDialog(QDialog):
             for field_name in FIELDS:
                 predicted_value = parsed.get(field_name, "No identificado")
                 correction_box = self.correction_boxes[field_name]
-                effective[field_name] = correction_box.currentData() or predicted_value
+                effective[field_name] = (
+                    correction_box.currentText()
+                    if correction_box.currentIndex() > 0 else predicted_value
+                )
             for row_index, field_name in enumerate(FIELDS):
                 self.table.setRowHidden(
                     row_index, not is_field_applicable(field_name, effective)
