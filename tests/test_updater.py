@@ -98,6 +98,17 @@ def test_extract_verified_package_rejects_corrupt_file(tmp_path):
         extract_verified_package(archive_path, tmp_path / "stage", files)
 
 
+def test_extract_verified_package_reports_expected_and_received_sizes(tmp_path):
+    archive_path = tmp_path / "package.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("MotorLocal.exe", b"short")
+    files = {"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"longer-content"), len(b"longer-content"))}
+    with pytest.raises(RuntimeError, match="Tamaño esperado") as error:
+        extract_verified_package(archive_path, tmp_path / "stage", files)
+    assert "Tamaño indicado por el ZIP" in str(error.value)
+    assert "MotorLocal.exe" in str(error.value)
+
+
 def test_extract_verified_package_rejects_unlisted_file(tmp_path):
     archive_path = tmp_path / "package.zip"
     with zipfile.ZipFile(archive_path, "w") as archive:
