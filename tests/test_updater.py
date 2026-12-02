@@ -78,6 +78,21 @@ def test_validate_manifest_accepts_zip_and_file_hashes():
     assert package["url"].startswith("https://")
     assert files["MotorLocal.exe"][2] == 3
 
+def test_validate_manifest_does_not_require_separate_updater_metadata():
+    data = manifest([{"path": "Actualizador/MotorLocal-Actualizador.exe", "sha256": sha(b"updater"), "size": 7}])
+    data.pop("updater")
+    package, files = validate_manifest(data)
+    assert package["url"].startswith("https://")
+    assert "Actualizador/MotorLocal-Actualizador.exe" in files
+
+
+def test_validate_manifest_ignores_legacy_updater_metadata():
+    data = manifest([{"path": "MotorLocal.exe", "sha256": sha(b"exe"), "size": 3}])
+    data["updater"] = {"url": "not-a-url", "sha256": "bad", "size": -1}
+    package, files = validate_manifest(data)
+    assert package["url"].startswith("https://")
+    assert "MotorLocal.exe" in files
+
 
 def test_extract_verified_package_checks_each_file(tmp_path):
     content = b"motor runtime"
