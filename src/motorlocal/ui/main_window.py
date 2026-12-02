@@ -56,6 +56,9 @@ class MainWindow(QMainWindow):
         split.addWidget(self.list)
         split.addWidget(self.preview)
         lay.addWidget(split)
+        self.delete_image_button = QPushButton("Borrar imagen seleccionada")
+        self.delete_image_button.setEnabled(False)
+        lay.addWidget(self.delete_image_button)
         self.status = QLabel(str(self.root))
         lay.addWidget(self.status)
         if BUILD_TIMESTAMP:
@@ -77,6 +80,10 @@ class MainWindow(QMainWindow):
         self.btn.clicked.connect(self.import_images)
         self.refresh.clicked.connect(self.load)
         self.list.currentItemChanged.connect(self.show_image)
+        self.list.currentItemChanged.connect(
+            lambda item, _previous=None: self.delete_image_button.setEnabled(item is not None)
+        )
+        self.delete_image_button.clicked.connect(self.delete_selected_image)
         self.classify.clicked.connect(self.classify_image)
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.exam_button.clicked.connect(self.run_local_exam)
@@ -137,6 +144,69 @@ class MainWindow(QMainWindow):
             f"{sum(1 for count, _ in classified.values() if count)} · "
             f"Pendientes de revisar: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
         )
+
+    def delete_selected_image(self):
+        item = self.list.currentItem()
+        if item is None:
+            return
+        image_id = item.data(Qt.ItemDataRole.UserRole)
+        answer = QMessageBox.warning(
+            self, "Borrar imagen importada",
+            "Se eliminará esta imagen de la biblioteca de MotorLocal, junto con su miniatura, "
+            "máscaras, recortes y ficha de Pelo asociada. No se tocará el archivo original "
+            "que tengas fuera de MotorLocal ni las demás imágenes.\n\n¿Quieres continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            hair_db = self.dbs.module("pelo")
+            refs = hair_db.execute(
+                "SELECT reference_id, mask_path, crop_path FROM hair_references WHERE image_id=?",
+                (image_id,),
+            ).fetchall()
+            reference_ids = [row["reference_id"] for row in refs]
+            targets = []
+            image_row = self.central.execute(
+                "SELECT relative_path FROM images WHERE image_id=?", (image_id,)
+            ).fetchone()
+            if image_row:
+                targets.append(self.root / image_row["relative_path"])
+            targets.append(self.library.thumbnail(image_id))
+            for row in refs:
+                for key in ("mask_path", "crop_path"):
+                    if row[key]:
+                        path_value = Path(row[key])
+                        targets.append(path_value if path_value.is_absolute() else self.root / path_value)
+
+            # Primero se eliminan registros propios de esta imagen; los ejemplos
+            # creados por exámenes (image_id exam_...) y sus recortes se conservan.
+            if reference_ids:
+                placeholders = ",".join("?" for _ in reference_ids)
+                hair_db.execute(
+                    f"DELETE FROM hair_exam_feedback WHERE reference_id IN ({placeholders})",
+                    reference_ids,
+                )
+            hair_db.execute("DELETE FROM hair_references WHERE image_id=?", (image_id,))
+            hair_db.commit()
+            self.central.execute("DELETE FROM images WHERE image_id=?", (image_id,))
+            self.central.commit()
+
+            root_resolved = self.root.resolve()
+            for target in targets:
+                try:
+                    resolved = target.resolve()
+                    if resolved.is_file() and resolved.is_relative_to(root_resolved):
+                        resolved.unlink()
+                except (OSError, RuntimeError):
+                    continue
+            self.load()
+            self.preview.clear()
+            self.preview.setText("Selecciona una imagen")
+            QMessageBox.information(self, "Imagen eliminada", "La imagen y sus datos internos asociados se han eliminado.")
+        except Exception as exc:
+            QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
         paths, _ = QFileDialog.getOpenFileNames(
