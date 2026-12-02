@@ -161,6 +161,11 @@ class HairMaskEditor(QDialog):
         help_label.setWordWrap(True)
         layout.addWidget(help_label)
         self.canvas = MaskCanvas(self.image_path)
+        # Reservar una zona moderada para la fotografía: en pantallas bajas
+        # los controles y los botones inferiores deben permanecer visibles.
+        canvas_max_height = max(180, min(460, int(height * 0.52)))
+        self.canvas.setMinimumHeight(160)
+        self.canvas.setMaximumHeight(canvas_max_height)
         layout.addWidget(self.canvas, 1)
 
         tools = QGridLayout()
