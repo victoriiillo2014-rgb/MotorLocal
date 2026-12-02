@@ -20,7 +20,7 @@ class MainWindow(QMainWindow):
         self.central = self.dbs.central()
         self.importer = ImageImporter(self.root, self.central)
         self.library = VisualLibrary(self.root, self.central)
-        self.hair = HairService(self.dbs.module("pelo"))
+        self.hair = None  # La base especializada se abre solo al entrar en la clasificación
 
         base = QWidget()
         self.setCentralWidget(base)
@@ -137,7 +137,7 @@ class MainWindow(QMainWindow):
             if not attrs:
                 QMessageBox.warning(self, "Sin datos", "Selecciona alguna característica.")
                 return
-            self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
+            if self.hair is None:\n                self.hair = HairService(self.dbs.module("pelo"))\n            self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
             QMessageBox.information(
                 self, "Guardado",
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
