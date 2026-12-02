@@ -1,8 +1,7 @@
 from pathlib import Path
-import json
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image
 
 from motorlocal.core.hair_exam import LocalExamError, exam_from_references
 
@@ -17,7 +16,7 @@ def test_local_exam_returns_estimated_attributes_without_duplicate_status(tmp_pa
     ])
     assert "Castaño" in result
     assert "Ondulado" in result
-    assert "ya estaba guardada" in result.lower()
+    assert "ya estaba guardada" not in result.lower()
     assert "duplicada" not in result.lower()
 
 
