@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
-    QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
+    QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget, QApplication,
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
 from motorlocal.core.hair_exam import run_local_hair_exam
+from motorlocal.core.catalog_loader import load_catalog
 
 
 class ExamWorker(QThread):
@@ -62,6 +64,23 @@ STATUS_LABELS = {
     "No identificado": "unknown",
 }
 
+CATALOG_FILES = {
+    "Color": "colores.json",
+    "Longitud": "longitudes.json",
+    "Textura": "texturas.json",
+    "Flequillo": "flequillos.json",
+    "Peinado": "peinados.json",
+    "Corte": "cortes.json",
+    "Recogido": "recogidos.json",
+    "Coleta": "coletas.json",
+    "Trenza": "trenzas.json",
+    "Moño": "monos.json",
+    "Capas y degradados": "capas_y_degradados.json",
+    "Partición": "particiones.json",
+    "Peluca o extensión": "pelucas_y_extensiones.json",
+    "Accesorios": "accesorios.json",
+}
+
 
 class ExamResultDialog(QDialog):
     def __init__(
@@ -85,10 +104,9 @@ class ExamResultDialog(QDialog):
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
         instruction = QLabel(
-            "AQUÍ PUEDES CORREGIR EL EXAMEN: en cada fila elige Correcto, "
-            "Parcialmente correcto, Incorrecto o No identificado. "
-            "En «Valores acertados», desmarca lo que esté mal; en «Corrección», "
-            "escribe lo que debería haber dicho el motor."
+            "Revisa cada característica. Si el resultado es parcial o incorrecto, "
+            "selecciona el valor correcto en el desplegable correspondiente. "
+            "También puedes conservar los valores acertados marcando sus casillas."
         )
         instruction.setWordWrap(True)
         layout.addWidget(instruction)
@@ -132,8 +150,20 @@ class ExamResultDialog(QDialog):
         header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
 
         self.status_boxes = {}
-        self.correction_edits = {}
+        self.correction_boxes = {}
         self.value_checks = {}
+        catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
+        catalogs = {}
+        for field_name, filename in CATALOG_FILES.items():
+            try:
+                catalog = load_catalog(catalog_dir / filename)
+                catalogs[field_name] = [item["label"] for item in catalog["items"]]
+            except Exception:
+                catalogs[field_name] = []
+        volume_catalog = load_catalog(catalog_dir / "volumen_y_acabados.json")
+        volume_labels = [item["label"] for item in volume_catalog["items"]]
+        catalogs["Volumen"] = [v for v in volume_labels if v in {"Bajo", "Medio", "Alto", "Muy alto"}]
+        catalogs["Acabado"] = [v for v in volume_labels if v not in {"Bajo", "Medio", "Alto", "Muy alto"}]
         for row, field in enumerate(FIELDS):
             predicted = parsed.get(field, "No identificado")
             self.table.setItem(row, 0, QTableWidgetItem(field))
@@ -165,12 +195,12 @@ class ExamResultDialog(QDialog):
             self.value_checks[field] = checks
             self.table.setCellWidget(row, 3, values_cell)
 
-            correction = QLineEdit()
+            correction = QComboBox()
             correction.setMinimumWidth(180)
-            correction.setPlaceholderText(
-                "Escribe aquí la corrección"
-            )
-            self.correction_edits[field] = correction
+            correction.addItem("— Selecciona el valor correcto —", "")
+            correction.addItems(catalogs.get(field, []))
+            correction.setEnabled(False)
+            self.correction_boxes[field] = correction
             self.table.setCellWidget(row, 4, correction)
             # Dos líneas ya no compiten por una fila de 48 px: las casillas
             # y el campo de texto ocupan columnas independientes.
@@ -183,6 +213,11 @@ class ExamResultDialog(QDialog):
                         check.setChecked(False)
                     elif label == "Correcto":
                         check.setChecked(True)
+                self.correction_boxes[field_name].setEnabled(
+                    label in {"Parcialmente correcto", "Incorrecto"}
+                )
+                if label == "Correcto":
+                    self.correction_boxes[field_name].setCurrentIndex(0)
             status.currentTextChanged.connect(update_checks)
 
         layout.addWidget(self.table, 1)
@@ -209,7 +244,11 @@ class ExamResultDialog(QDialog):
                 token for token, check in self.value_checks[field]
                 if check.isChecked()
             ]
-            corrected = self.correction_edits[field].text().strip()
+            corrected = self.correction_boxes[field].currentData() or ""
+            if not corrected:
+                corrected = self.correction_boxes[field].currentText()
+                if corrected.startswith("—"):
+                    corrected = ""
             if verdict == "correct" and not corrected:
                 corrected = predicted
             if verdict == "unknown":
