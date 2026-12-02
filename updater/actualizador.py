@@ -2,7 +2,7 @@ import hashlib, json, os, shutil, subprocess, time
 from pathlib import Path, PurePosixPath
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-import threading, tempfile, sys
+import threading, tempfile, sys, urllib.request
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
@@ -83,10 +83,9 @@ class Updater:
         root.geometry("650x300")
         root.resizable(False, False)
 
-        saved_exe = self.load_path()
-        self.root_folder = tk.StringVar(
-            value=str(Path(saved_exe).resolve().parent.parent) if saved_exe and Path(saved_exe).is_file() else ""
-        )
+        saved_config = self.load_config()
+        saved_exe = saved_config.get("exe_path", "")
+        self.root_folder = tk.StringVar(value=saved_config.get("root_folder", ""))
         self.exe = tk.StringVar(value=saved_exe)
         ttk.Label(
             root,
@@ -116,11 +115,11 @@ class Updater:
             text="Solo se actualiza MotorLocal. El Cambiador y tus datos permanecen intactos."
         ).pack(pady=8)
 
-    def load_path(self):
+    def load_config(self):
         try:
-            return json.loads((DEFAULT_STATE_DIR / "config.json").read_text(encoding="utf-8")).get("exe_path", "")
+            return json.loads((DEFAULT_STATE_DIR / "config.json").read_text(encoding="utf-8"))
         except Exception:
-            return ""
+            return {}
 
     def save_selection(self, exe_path):
         DEFAULT_STATE_DIR.mkdir(parents=True, exist_ok=True)
