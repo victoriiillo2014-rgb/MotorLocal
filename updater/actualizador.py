@@ -300,7 +300,6 @@ class Updater:
                 previous = {}
 
             changed = [
-                (name, path, sha)
                 (name, path, sha, size)
                 for name, (path, sha, size) in remote.items()
                 if not (target / path).is_file() or digest(target / path) != sha
@@ -341,7 +340,7 @@ class Updater:
                     tmp.parent.mkdir(parents=True, exist_ok=True)
                     download_verified(url, tmp, sha, size, name)
 
-                for name, rel, sha in changed:
+                for name, rel, sha, size in changed:
                     local = target / rel
                     if local.is_file():
                         saved = backup / rel
