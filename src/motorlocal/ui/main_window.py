@@ -138,6 +138,7 @@ class MainWindow(QMainWindow):
         form.setVerticalSpacing(12)
         fields = {}
         custom_fields = {}
+        cards = []
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
         field_catalogs = [
             ("Color", "colores.json"),
@@ -152,7 +153,7 @@ class MainWindow(QMainWindow):
             ("Moño", "monos.json"),
             ("Capas y degradados", "capas_y_degradados.json"),
             ("Partición", "particiones.json"),
-            ("Peluca o extensión", "pelucas_y_extensiones.json"),
+            ("Peluca o extensión", "pelucas.json"),
             ("Accesorios", "accesorios.json"),
         ]
 
@@ -186,9 +187,7 @@ class MainWindow(QMainWindow):
                 )
                 fields[field_name] = combo
                 custom_fields[field_name] = custom
-                card = add_field_card(field_name, combo, custom)
-                index = len(fields) - 1
-                form.addWidget(card, index // 4, index % 4)
+                cards.append(add_field_card(field_name, combo, custom))
         except CatalogError as exc:
             QMessageBox.critical(self, "Error de catálogo", str(exc))
             return
@@ -201,26 +200,11 @@ class MainWindow(QMainWindow):
             combo = QComboBox()
             combo.addItems(values)
             fields[field_name] = combo
-            index = len(fields) - 1
-            form.addWidget(add_field_card(field_name, combo), index // 4, index % 4)
+            cards.append(add_field_card(field_name, combo))
 
         # Cuatro columnas en pantallas normales; se reduce a tres o dos
-        # únicamente cuando la resolución disponible no permite mantenerlas.
+        # solo cuando la resolución disponible no permite mantenerlas.
         columns = 4 if dialog_width >= 1040 else (3 if dialog_width >= 800 else 2)
-        for column in range(4):
-            form.setColumnStretch(column, 1)
-        for index in range(form.count()):
-            item = form.itemAt(index)
-            if item and item.widget():
-                row, column, row_span, column_span = form.getItemPosition(index)
-                form.removeWidget(item.widget())
-                form.addWidget(item.widget(), row, column, 1, 1)
-        # Reorganiza los 16 controles de forma compacta según el ancho real.
-        cards = []
-        while form.count():
-            item = form.takeAt(0)
-            if item.widget():
-                cards.append(item.widget())
         for index, card in enumerate(cards):
             form.addWidget(card, index // columns, index % columns)
         for column in range(columns):
