@@ -105,7 +105,6 @@ jobs:
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
-            updater = $previousManifest.updater
             package = @{
               url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
               sha256 = $zipHash
