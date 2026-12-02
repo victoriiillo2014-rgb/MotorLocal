@@ -1,6 +1,9 @@
 from pathlib import Path
 import shutil
 from PySide6.QtCore import Qt
+import json
+from motorlocal.core.vision_exam import DEFAULT_MODEL
+from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker, VisionSettingsDialog, open_ai_api_key
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
@@ -32,7 +35,10 @@ class MainWindow(QMainWindow):
         self.classify = QPushButton("Editar máscara / Clasificar Pelo")
         self.refresh = QPushButton("Actualizar")
         self.reset_test_data = QPushButton("Reiniciar datos de prueba")
-        for button in (self.btn, self.classify, self.refresh, self.reset_test_data):
+        self.exam_button = QPushButton("Examen (IA)")
+        self.vision_settings_button = QPushButton("Configurar IA")
+        self.exam_worker = None
+        for button in (self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button, self.vision_settings_button):
             bar.addWidget(button)
         lay.addLayout(bar)
 
@@ -52,6 +58,8 @@ class MainWindow(QMainWindow):
         self.list.currentItemChanged.connect(self.show_image)
         self.classify.clicked.connect(self.classify_image)
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
+        self.exam_button.clicked.connect(self.run_vision_exam)
+        self.vision_settings_button.clicked.connect(self.configure_vision_exam)
         self.load()
 
     def load(self):
@@ -200,6 +208,67 @@ class MainWindow(QMainWindow):
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
                 + editor.saved_paths["mask"] + "\n" + editor.saved_paths["crop"]
             )
+
+    def configure_vision_exam(self):
+        dialog = VisionSettingsDialog(self.root, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.status.setText("Examen de visión configurado")
+
+    def run_vision_exam(self):
+        image_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Examen a ciegas · Selecciona una fotografía",
+            "",
+            "Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff)",
+        )
+        if not image_path:
+            return
+
+        api_key = open_ai_api_key()
+        if not api_key:
+            QMessageBox.information(
+                self,
+                "Configurar análisis visual",
+                "Para analizar la foto hace falta una clave de OpenAI API. "
+                "La API tiene facturación independiente de ChatGPT.",
+            )
+            settings = VisionSettingsDialog(self.root, self)
+            if settings.exec() != QDialog.DialogCode.Accepted:
+                return
+            api_key = open_ai_api_key()
+        if not api_key:
+            return
+
+        model = DEFAULT_MODEL
+        config_path = self.root / "Configuracion" / "examen_vision.json"
+        try:
+            if config_path.exists():
+                model = json.loads(config_path.read_text(encoding="utf-8")).get("model", DEFAULT_MODEL)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+        self.exam_button.setEnabled(False)
+        self.status.setText("Examen a ciegas: analizando la fotografía…")
+        self.exam_worker = ExamWorker(image_path, api_key, model, self)
+        self.exam_worker.result_ready.connect(self.show_vision_exam_result)
+        self.exam_worker.error_ready.connect(self.show_vision_exam_error)
+        self.exam_worker.finished.connect(self.vision_exam_finished)
+        self.exam_worker.start()
+
+    def show_vision_exam_result(self, result):
+        if self.exam_worker is not None:
+            dialog = ExamResultDialog(self.exam_worker.image_path, result, self)
+            dialog.exec()
+
+    def show_vision_exam_error(self, message):
+        QMessageBox.critical(self, "No se pudo completar el examen", message)
+
+    def vision_exam_finished(self):
+        self.exam_button.setEnabled(True)
+        self.status.setText(f"{self.list.count()} imágenes · {self.root}")
+        if self.exam_worker is not None:
+            self.exam_worker.deleteLater()
+            self.exam_worker = None
 
     def reset_test_data_for_testing(self):
         answer = QMessageBox.warning(
