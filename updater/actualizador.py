@@ -3,6 +3,7 @@ from pathlib import Path, PurePosixPath
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import threading, tempfile, sys, urllib.request
+from urllib.parse import quote, urlsplit
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
@@ -62,36 +63,76 @@ def safe_path(value):
 
 
 def download_verified(url, destination, expected_sha, expected_size=None, name="archivo"):
-    """Descarga con reintentos y solo acepta el archivo si coincide su SHA-256."""
+    """Descarga con reintentos, rutas codificadas y dos orígenes GitHub.
+
+    Comprueba SHA-256 y tamaño antes de permitir que el archivo llegue a
+    la fase de instalación. Si el CDN raw sirve una copia antigua, prueba
+    también la URL de descarga directa de github.com.
+    """
+    parsed = urlsplit(url)
+    encoded_path = "/".join(quote(part, safe="") for part in parsed.path.split("/"))
+    raw_url = parsed._replace(path=encoded_path).geturl()
+    fallback_url = raw_url
+    marker = "/raw.githubusercontent.com/"
+    if marker in url:
+        prefix, remainder = url.split(marker, 1)
+        pieces = remainder.split("/", 3)
+        if len(pieces) == 4:
+            owner, repository, branch, relative_path = pieces
+            fallback_path = "/".join(
+                quote(part, safe="") for part in relative_path.split("/")
+            )
+            fallback_url = (
+                f"https://github.com/{owner}/{repository}/raw/refs/heads/"
+                f"{quote(branch, safe='')}/{fallback_path}"
+            )
+
+    sources = list(dict.fromkeys([raw_url, fallback_url]))
     last_hash = "no disponible"
     last_size = None
-    for attempt in range(1, 4):
-        separator = "&" if "?" in url else "?"
-        request_url = f"{url}{separator}sha256={expected_sha}&retry={attempt}"
-        request = urllib.request.Request(
-            request_url,
-            headers={
-                "User-Agent": "MotorLocal-Updater",
-                "Cache-Control": "no-cache, no-store",
-                "Pragma": "no-cache",
-            },
-        )
-        with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as out:
-            shutil.copyfileobj(response, out)
-        last_size = destination.stat().st_size
-        last_hash = digest(destination)
-        size_ok = expected_size is None or last_size == expected_size
-        if last_hash == expected_sha and size_ok:
-            return
-        time.sleep(attempt)
+    last_error = "sin respuesta"
+    attempt_number = 0
+    for source in sources:
+        for _ in range(3):
+            attempt_number += 1
+            separator = "&" if "?" in source else "?"
+            request_url = (
+                f"{source}{separator}sha256={expected_sha}&retry={attempt_number}"
+            )
+            request = urllib.request.Request(
+                request_url,
+                headers={
+                    "User-Agent": "MotorLocal-Updater",
+                    "Cache-Control": "no-cache, no-store, max-age=0",
+                    "Pragma": "no-cache",
+                },
+            )
+            try:
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.unlink(missing_ok=True)
+                with urllib.request.urlopen(request, timeout=90) as response:
+                    with destination.open("wb") as out:
+                        shutil.copyfileobj(response, out)
+                last_size = destination.stat().st_size
+                last_hash = digest(destination)
+                size_ok = expected_size is None or last_size == expected_size
+                if last_hash == expected_sha and size_ok:
+                    return
+                last_error = "El servidor devolvió un archivo, pero su huella o tamaño no coincide."
+            except Exception as exc:
+                destination.unlink(missing_ok=True)
+                last_error = f"{type(exc).__name__}: {exc}"
+            time.sleep(min(attempt_number, 3))
+
     raise RuntimeError(
-        f"No coincide la verificación del archivo: {name}\\n"
-        f"SHA-256 esperado: {expected_sha}\\n"
-        f"SHA-256 recibido: {last_hash}\\n"
-        f"Tamaño esperado: {expected_size if expected_size is not None else 'no indicado'} bytes\\n"
-        f"Tamaño recibido: {last_size} bytes\\n"
+        f"No coincide la verificación del archivo: {name}\n"
+        f"SHA-256 esperado: {expected_sha}\n"
+        f"SHA-256 recibido: {last_hash}\n"
+        f"Tamaño esperado: {expected_size if expected_size is not None else 'no indicado'} bytes\n"
+        f"Tamaño recibido: {last_size if last_size is not None else 'no disponible'} bytes\n"
+        f"Último error: {last_error}\n"
         "Se ha cancelado la actualización sin instalar ese archivo. "
-        "Comprueba la conexión e inténtalo de nuevo."
+        "Se probaron dos rutas de descarga de GitHub con reintentos."
     )
 
 
