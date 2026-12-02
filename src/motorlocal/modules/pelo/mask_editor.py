@@ -29,7 +29,7 @@ class MaskCanvas(QWidget):
         self._selection_start = None
         self.selection = None
         self._undo = []
-        self.setMinimumSize(520, 360)
+        self.setMinimumSize(240, 180)
         self.setMouseTracking(True)
 
     def set_tool(self, tool):
@@ -146,7 +146,12 @@ class HairMaskEditor(QDialog):
         self.image_id = image_id
         self.saved_paths = None
         self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
-        self.resize(1040, 720)
+        screen = (parent.screen() if parent else None)
+        available = screen.availableGeometry() if screen else None
+        width = min(1040, available.width() - 24) if available else 1040
+        height = min(720, available.height() - 24) if available else 720
+        self.resize(max(480, width), max(360, height))
+        self.setMinimumSize(min(480, max(360, width)), min(360, max(280, height)))
 
         layout = QVBoxLayout(self)
         help_label = QLabel(
