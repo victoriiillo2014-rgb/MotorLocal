@@ -1,5 +1,6 @@
 from uuid import uuid4
 from pathlib import Path
+from datetime import datetime
 import shutil
 from PySide6.QtCore import Qt
 import json
@@ -14,12 +15,13 @@ from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
+from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("MotorLocal 0.1 — Pelo")
+        self.setWindowTitle(f"MotorLocal {VERSION} — Pelo")
         self.resize(960, 620)
         self.root = ensure_data_layout()
         self.dbs = DatabaseManager(self.root)
@@ -55,6 +57,21 @@ class MainWindow(QMainWindow):
         lay.addWidget(split)
         self.status = QLabel(str(self.root))
         lay.addWidget(self.status)
+        if BUILD_TIMESTAMP:
+            try:
+                built = datetime.fromisoformat(BUILD_TIMESTAMP.replace("Z", "+00:00"))
+                build_date = built.astimezone().strftime("%d/%m/%Y %H:%M:%S")
+            except ValueError:
+                build_date = BUILD_TIMESTAMP
+        else:
+            build_date = "compilación de desarrollo"
+        self.build_info = QLabel(
+            f"Versión {VERSION} · Actualizado: {build_date} · "
+            f"Compilación: {BUILD_COMMIT[:7]}"
+        )
+        self.build_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.build_info.setStyleSheet("color: #777; font-size: 10px;")
+        lay.addWidget(self.build_info)
 
         self.btn.clicked.connect(self.import_images)
         self.refresh.clicked.connect(self.load)
