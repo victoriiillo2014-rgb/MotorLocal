@@ -46,6 +46,40 @@ def safe_path(value):
     return Path(*p.parts)
 
 
+def download_verified(url, destination, expected_sha, expected_size=None, name="archivo"):
+    """Descarga con reintentos y solo acepta el archivo si coincide su SHA-256."""
+    last_hash = "no disponible"
+    last_size = None
+    for attempt in range(1, 4):
+        separator = "&" if "?" in url else "?"
+        request_url = f"{url}{separator}sha256={expected_sha}&retry={attempt}"
+        request = urllib.request.Request(
+            request_url,
+            headers={
+                "User-Agent": "MotorLocal-Updater",
+                "Cache-Control": "no-cache, no-store",
+                "Pragma": "no-cache",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as out:
+            shutil.copyfileobj(response, out)
+        last_size = destination.stat().st_size
+        last_hash = digest(destination)
+        size_ok = expected_size is None or last_size == expected_size
+        if last_hash == expected_sha and size_ok:
+            return
+        time.sleep(attempt)
+    raise RuntimeError(
+        f"No coincide la verificación del archivo: {name}\\n"
+        f"SHA-256 esperado: {expected_sha}\\n"
+        f"SHA-256 recibido: {last_hash}\\n"
+        f"Tamaño esperado: {expected_size if expected_size is not None else 'no indicado'} bytes\\n"
+        f"Tamaño recibido: {last_size} bytes\\n"
+        "Se ha cancelado la actualización sin instalar ese archivo. "
+        "Comprueba la conexión e inténtalo de nuevo."
+    )
+
+
 def find_motor_executable(root):
     """Busca MotorLocal.exe bajo la carpeta elegida, sin entrar en la carpeta Cambiador ni en datos."""
     root = Path(root).resolve()
@@ -90,7 +124,7 @@ class Updater:
     def __init__(self, root):
         self.root = root
         root.title("Actualizador de MotorLocal")
-        root.geometry("650x300")
+        root.geometry("700x390")
         root.resizable(False, False)
 
         saved_config = self.load_config()
@@ -98,32 +132,52 @@ class Updater:
         self.root_folder = tk.StringVar(value=saved_config.get("root_folder", ""))
         self.exe = tk.StringVar(value=saved_exe)
         ttk.Label(
+            root, text="MotorLocal · Actualizador",
+            font=("Segoe UI", 16, "bold")
+        ).pack(anchor="w", padx=20, pady=(18, 2))
+        ttk.Label(
+            root,
+            text="Actualiza solo los archivos necesarios y conserva tus datos.",
+        ).pack(anchor="w", padx=20, pady=(0, 14))
+        ttk.Separator(root).pack(fill="x", padx=20, pady=(0, 14))
+        ttk.Label(
             root,
             text="Selecciona la carpeta raíz donde tienes MotorLocal y el Cambiador:"
-        ).pack(anchor="w", padx=18, pady=(18, 7))
+        ).pack(anchor="w", padx=20, pady=(0, 7))
 
         row = ttk.Frame(root)
-        row.pack(fill="x", padx=18)
+        row.pack(fill="x", padx=20)
         ttk.Entry(row, textvariable=self.root_folder).pack(side="left", fill="x", expand=True)
         ttk.Button(row, text="Elegir carpeta…", command=self.choose_folder).pack(side="left", padx=(8, 0))
 
-        ttk.Label(root, text="Ejecutable de MotorLocal encontrado:").pack(anchor="w", padx=18, pady=(18, 4))
+        ttk.Label(root, text="Ejecutable de MotorLocal encontrado:").pack(anchor="w", padx=20, pady=(16, 4))
         ttk.Label(
-            root, textvariable=self.exe, wraplength=610,
+            root, textvariable=self.exe, wraplength=650,
             foreground="#176b3a"
-        ).pack(anchor="w", padx=18)
+        ).pack(anchor="w", padx=20)
 
         self.status = tk.StringVar(
             value="Elige la carpeta raíz. Localizaré MotorLocal.exe automáticamente."
         )
-        ttk.Label(root, textvariable=self.status, wraplength=610).pack(anchor="w", padx=18, pady=14)
+        ttk.Label(root, textvariable=self.status, wraplength=650).pack(anchor="w", padx=20, pady=(14, 8))
+
+        self.progress_value = tk.DoubleVar(value=0)
+        self.progress_label = tk.StringVar(value="0 %")
+        progress_row = ttk.Frame(root)
+        progress_row.pack(fill="x", padx=20, pady=(2, 4))
+        self.progressbar = ttk.Progressbar(
+            progress_row, variable=self.progress_value, maximum=100,
+            mode="determinate", length=620
+        )
+        self.progressbar.pack(side="left", fill="x", expand=True)
+        ttk.Label(progress_row, textvariable=self.progress_label, width=6, anchor="e").pack(side="left", padx=(10, 0))
 
         self.button = ttk.Button(root, text="Buscar y actualizar", command=self.start)
-        self.button.pack(pady=5)
+        self.button.pack(pady=12)
         ttk.Label(
             root,
-            text="Solo se actualiza MotorLocal. El Cambiador y tus datos permanecen intactos."
-        ).pack(pady=8)
+            text="Solo se actualiza MotorLocal. El Cambiador y tus datos permanecen intactos.",
+        ).pack(pady=(0, 10))
 
     def load_config(self):
         try:
@@ -206,6 +260,14 @@ class Updater:
     def status_text(self, value):
         self.root.after(0, self.status.set, value)
 
+    def set_progress(self, value, label=None):
+        def apply():
+            self.progress_value.set(max(0, min(100, value)))
+            self.progress_label.set(f"{int(value)} %")
+            if label:
+                self.status.set(label)
+        self.root.after(0, apply)
+
     def update(self):
         target = Path(self.exe.get()).resolve().parent
         state_dir = target / "Datos" / "Actualizador"
@@ -226,8 +288,11 @@ class Updater:
                 rel = safe_path(item["path"])
                 sha = item["sha256"].lower()
                 if len(sha) != 64 or any(c not in "0123456789abcdef" for c in sha):
-                    raise RuntimeError("Huella SHA-256 no válida.")
-                remote[rel.as_posix()] = (rel, sha)
+                    raise RuntimeError("Huella SHA-256 no válida: " + str(item.get("path")))
+                size = item.get("size")
+                if size is not None and (not isinstance(size, int) or size < 0):
+                    raise RuntimeError("Tamaño no válido en el manifiesto: " + str(item.get("path")))
+                remote[rel.as_posix()] = (rel, sha, size)
 
             try:
                 previous = json.loads(installed_manifest.read_text(encoding="utf-8")).get("files", {})
@@ -236,7 +301,8 @@ class Updater:
 
             changed = [
                 (name, path, sha)
-                for name, (path, sha) in remote.items()
+                (name, path, sha, size)
+                for name, (path, sha, size) in remote.items()
                 if not (target / path).is_file() or digest(target / path) != sha
             ]
             removed = []
@@ -248,7 +314,7 @@ class Updater:
                         removed.append((name, local))
 
             if not changed and not removed:
-                self.status_text("MotorLocal ya está actualizado.")
+                self.set_progress(100, "MotorLocal ya está actualizado.")
                 self.root.after(
                     0,
                     lambda: messagebox.showinfo(
@@ -258,27 +324,22 @@ class Updater:
                 )
                 return
 
-            try:
-                subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"], capture_output=True, timeout=20)
-            except Exception:
-                pass
-            time.sleep(1)
-
             backup = state_dir / ("respaldo-" + time.strftime("%Y%m%d-%H%M%S"))
             backup.mkdir(parents=True, exist_ok=True)
             stage = Path(tempfile.mkdtemp(prefix="motorlocal-incremental-"))
             applied = []
             try:
-                for index, (name, rel, sha) in enumerate(changed, 1):
-                    self.status_text(f"Descargando cambios: {index}/{len(changed)}")
+                total_downloads = len(changed)
+                for index, (name, rel, sha, size) in enumerate(changed, 1):
+                    percent = (index / max(total_downloads, 1)) * 75
+                    self.set_progress(
+                        percent,
+                        f"Descargando y verificando archivos: {index}/{total_downloads}",
+                    )
                     url = f"https://raw.githubusercontent.com/{REPO}/distribution/{rel.as_posix()}"
-                    request = urllib.request.Request(url, headers={"User-Agent": "MotorLocal-Updater"})
                     tmp = stage / rel
                     tmp.parent.mkdir(parents=True, exist_ok=True)
-                    with urllib.request.urlopen(request, timeout=90) as response, tmp.open("wb") as out:
-                        shutil.copyfileobj(response, out)
-                    if digest(tmp) != sha:
-                        raise RuntimeError("No coincide SHA-256: " + name)
+                    download_verified(url, tmp, sha, size, name)
 
                 for name, rel, sha in changed:
                     local = target / rel
@@ -292,13 +353,27 @@ class Updater:
                     shutil.copy2(local, saved)
 
                 try:
-                    for name, rel, sha in changed:
+                    self.status_text("Cerrando MotorLocal para instalar los archivos verificados…")
+                    try:
+                        subprocess.run(
+                            ["taskkill", "/IM", APP_NAME, "/T", "/F"],
+                            capture_output=True, timeout=20,
+                        )
+                    except Exception:
+                        pass
+                    time.sleep(1)
+                    total_apply = len(changed) + len(removed)
+                    for index, (name, rel, sha, size) in enumerate(changed, 1):
                         local = target / rel
                         local.parent.mkdir(parents=True, exist_ok=True)
                         os.replace(stage / rel, local)
                         applied.append(local)
-                    for name, local in removed:
+                        percent = 75 + (index / max(total_apply, 1)) * 24
+                        self.set_progress(percent, f"Instalando archivos: {index}/{total_apply}")
+                    for index, (name, local) in enumerate(removed, len(changed) + 1):
                         local.unlink(missing_ok=True)
+                        percent = 75 + (index / max(total_apply, 1)) * 24
+                        self.set_progress(percent, f"Retirando archivos antiguos: {index}/{total_apply}")
                     installed_manifest.write_text(
                         json.dumps(
                             {
@@ -333,8 +408,8 @@ class Updater:
                 "El Cambiador tampoco se ha modificado.\n"
                 f"Copia de seguridad: {backup}"
             )
+            self.set_progress(100, "Actualización completada correctamente.")
             self.root.after(0, lambda: messagebox.showinfo("Actualización terminada", msg))
-            self.status_text("Actualización completada.")
         except Exception as exc:
             self.root.after(
                 0,
@@ -343,7 +418,7 @@ class Updater:
                     error + "\n\nSe ha cancelado la operación.",
                 ),
             )
-            self.status_text("La actualización no se ha completado.")
+            self.status_text("La actualización no se ha completado. No se han instalado archivos sin verificar.")
         finally:
             self.root.after(0, lambda: self.button.configure(state="normal"))
 
