@@ -167,14 +167,14 @@ class MainWindow(QMainWindow):
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
 
-        # Ventana amplia: previsualización fija a la izquierda y todos los
-        # campos en una cuadrícula compacta a la derecha, sin scroll vertical.
+        # La ventana se adapta a la pantalla; el contenido puede desplazarse
+        # cuando el monitor tiene poca resolución o escala alta de Windows.
         screen = self.screen()
         available = screen.availableGeometry() if screen else self.geometry()
-        dialog_width = max(900, min(1600, available.width() - 36))
-        dialog_height = max(560, min(820, available.height() - 48))
+        dialog_width = max(480, min(1400, available.width() - 28))
+        dialog_height = max(360, min(820, available.height() - 28))
         dialog.resize(dialog_width, dialog_height)
-        dialog.setMinimumSize(min(900, available.width() - 20), min(560, available.height() - 20))
+        dialog.setMinimumSize(min(520, dialog_width), min(400, dialog_height))
 
         dialog_layout = QVBoxLayout(dialog)
         content_layout = QHBoxLayout()
@@ -296,7 +296,14 @@ class MainWindow(QMainWindow):
         for column in range(columns):
             form.setColumnStretch(column, 1)
         content_layout.addWidget(form_widget, 1)
-        dialog_layout.addLayout(content_layout, 1)
+        content_container = QWidget()
+        content_container.setLayout(content_layout)
+        content_scroll = QScrollArea(dialog)
+        content_scroll.setWidgetResizable(True)
+        content_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        content_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        content_scroll.setWidget(content_container)
+        dialog_layout.addWidget(content_scroll, 1)
         notes = QLineEdit()
         notes.setPlaceholderText("Notas adicionales (opcional)")
         notes_row = QHBoxLayout()
