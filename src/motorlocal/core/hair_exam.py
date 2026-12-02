@@ -78,7 +78,18 @@ def _feature_vector(path: str | Path) -> np.ndarray:
 def _similarity(a: np.ndarray, b: np.ndarray) -> float:
     # El color tiene prioridad. Una forma o luminosidad parecida no debe
     # convertir, por ejemplo, cabello rosa en castaño.
-    hue = _cosine(a[0:18], b[0:18])
+    hue_a, hue_b = a[0:18], b[0:18]
+    hue_norm_a = float(np.linalg.norm(hue_a))
+    hue_norm_b = float(np.linalg.norm(hue_b))
+    if hue_norm_a <= 1e-12 and hue_norm_b <= 1e-12:
+        # En pelo acromático (negro, blanco, gris) el matiz no existe:
+        # dos histogramas vacíos representan el mismo estado, no un fallo.
+        hue = 1.0
+    elif hue_norm_a <= 1e-12 or hue_norm_b <= 1e-12:
+        # No equiparar pelo sin matiz con pelo claramente teñido.
+        hue = 0.0
+    else:
+        hue = _cosine(hue_a, hue_b)
     saturation = _cosine(a[18:26], b[18:26])
     value = _cosine(a[26:34], b[26:34])
     color_score = 0.75 * hue + 0.15 * saturation + 0.10 * value
