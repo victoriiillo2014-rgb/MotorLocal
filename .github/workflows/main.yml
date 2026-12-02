@@ -45,7 +45,7 @@ jobs:
         run: python -m pytest -q
       - name: Crear aplicación Windows
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --paths src --collect-all motorlocal --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --paths src --collect-all motorlocal --collect-all keyring --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
       - name: Verificar catálogos incluidos en el ejecutable
         shell: pwsh
         run: |
