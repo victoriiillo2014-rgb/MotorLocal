@@ -12,9 +12,11 @@ jobs:
   remove-old-release:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Eliminar v0.1.1 publicada por el workflow anterior
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if gh release view v0.1.1 >/dev/null 2>&1; then
             gh release delete v0.1.1 --yes --cleanup-tag
