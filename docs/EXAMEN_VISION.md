@@ -1,29 +1,17 @@
-# Examen visual a ciegas
+# Examen local de Pelo
 
-MotorLocal tiene un botón **Examen (IA)** que analiza una fotografía seleccionada por el usuario.
+El botón **Examen local** permite seleccionar cualquier fotografía y estimar sus características a partir de las fotos y fichas de Pelo que el usuario haya clasificado en la base de datos de MotorLocal.
 
-## Comportamiento
+## Funcionamiento
 
-- El examen abre un selector de archivo y procesa únicamente esa imagen.
-- No busca el archivo en la biblioteca, no consulta hashes, referencias, máscaras, recortes ni bases de datos.
-- No guarda la imagen ni la respuesta en la biblioteca de MotorLocal.
-- Cada petición contiene una única imagen y una instrucción fija de análisis del cabello.
-- El análisis se ejecuta en segundo plano para mantener la interfaz receptiva.
-- Se solicita a la API que no almacene la respuesta (store: false).
+- La fotografía se selecciona desde un archivo; puede estar fuera de la biblioteca o haber sido importada previamente.
+- MotorLocal compara localmente descriptores visuales sencillos (distribución de color, luminosidad, composición aproximada y bordes) con las fotografías que tienen una ficha de Pelo.
+- Las características guardadas en las referencias visualmente más cercanas se combinan para generar una estimación.
+- El examen no usa una API ni envía imágenes por Internet.
+- No consulta hashes, nombres de archivo ni identificadores de la foto seleccionada para averiguar si ya existe. Tampoco muestra una indicación de foto repetida.
+- El resultado es una estimación por similitud, no un análisis de visión IA ni una clasificación exacta. La calidad depende de cuántas fichas y qué variedad haya guardadas.
 
-La frase «a ciegas» significa que MotorLocal no consulta sus propios datos previos. El proveedor de visión puede haber visto imágenes parecidas durante su entrenamiento; no es posible garantizar que una imagen sea completamente nueva para el modelo.
+## Preparación
 
-## Configuración
+Importa algunas fotografías, entra en **Editar máscara / Clasificar Pelo** y guarda las características. Después selecciona **Examen local** y elige una fotografía.
 
-1. Crear una clave de OpenAI API en el portal de desarrolladores de OpenAI.
-2. En MotorLocal, pulsar **Configurar IA** y pegar la clave.
-3. Elegir un modelo de visión habilitado para la cuenta.
-4. Pulsar **Examen (IA)** y seleccionar una fotografía.
-
-La clave se guarda mediante keyring en el almacén de credenciales de Windows, no en un archivo de configuración de texto. El archivo Datos/Configuracion/examen_vision.json solo guarda el nombre del modelo.
-
-## Costes y privacidad
-
-OpenAI API se factura por separado de una suscripción de ChatGPT. Cada examen envía la fotografía elegida al servicio de OpenAI a través de Internet y puede generar un coste. No se hace ninguna petición hasta que el usuario pulsa el botón Examen y selecciona una imagen.
-
-El resultado es una descripción asistida por IA, no una clasificación infalible. El modelo debe señalar características que no se puedan determinar con claridad.
