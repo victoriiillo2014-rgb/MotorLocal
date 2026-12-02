@@ -4,8 +4,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from PIL import Image, ImageDraw
-from PySide6.QtCore import Qt, QPoint
-from PySide6.QtGui import QImage, QPainter, QPixmap, QColor
+from PySide6.QtCore import Qt, QRect
+from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QPen
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
     QComboBox, QMessageBox, QWidget
@@ -14,7 +14,7 @@ from motorlocal.ui.window_utils import center_dialog_on_parent
 
 
 class MaskCanvas(QWidget):
-    """Canvas para pintar una máscara en coordenadas de la imagen original."""
+    """Permite delimitar el pelo con un recuadro o dibujar una máscara precisa."""
 
     def __init__(self, image_path: Path, parent=None):
         super().__init__(parent)
@@ -23,11 +23,20 @@ class MaskCanvas(QWidget):
         self._draw = ImageDraw.Draw(self.mask)
         self.brush = 28
         self.erase = False
+        self.tool = "rectangle"
         self._painting = False
         self._last = None
+        self._selection_start = None
+        self.selection = None
         self._undo = []
         self.setMinimumSize(520, 360)
         self.setMouseTracking(True)
+
+    def set_tool(self, tool):
+        self.tool = tool
+        self._painting = False
+        self._last = None
+        self.update()
 
     def _image_rect(self):
         iw, ih = self.original.size
@@ -41,16 +50,16 @@ class MaskCanvas(QWidget):
         px, py = point.x() - x, point.y() - y
         if px < 0 or py < 0 or px >= w or py >= h:
             return None
-        return (int(px / scale), int(py / scale))
+        return int(px / scale), int(py / scale)
 
     def _snapshot(self):
-        self._undo.append(self.mask.copy())
+        self._undo.append((self.mask.copy(), self.selection))
         if len(self._undo) > 20:
             self._undo.pop(0)
 
     def undo(self):
         if self._undo:
-            self.mask = self._undo.pop()
+            self.mask, self.selection = self._undo.pop()
             self._draw = ImageDraw.Draw(self.mask)
             self.update()
 
@@ -63,51 +72,72 @@ class MaskCanvas(QWidget):
             self._draw.ellipse((p[0]-r, p[1]-r, p[0]+r, p[1]+r), fill=value)
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
-            p = self._point_to_image(event.position().toPoint())
-            if p is not None:
-                self._snapshot()
-                self._painting = True
-                self._last = p
-                self._stroke(p, p)
-                self.update()
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        point = self._point_to_image(event.position().toPoint())
+        if point is None:
+            return
+        self._snapshot()
+        if self.tool == "rectangle":
+            self._selection_start = point
+            self.selection = (point[0], point[1], point[0], point[1])
+        else:
+            self._painting = True
+            self._last = point
+            self._stroke(point, point)
+        self.update()
 
     def mouseMoveEvent(self, event):
-        if self._painting:
-            p = self._point_to_image(event.position().toPoint())
-            if p is not None and self._last is not None:
-                self._stroke(self._last, p)
-                self._last = p
-                self.update()
+        point = self._point_to_image(event.position().toPoint())
+        if self.tool == "rectangle" and self._selection_start is not None and point is not None:
+            x1, y1 = self._selection_start
+            self.selection = (min(x1, point[0]), min(y1, point[1]),
+                              max(x1, point[0]), max(y1, point[1]))
+            self.update()
+        elif self._painting and point is not None and self._last is not None:
+            self._stroke(self._last, point)
+            self._last = point
+            self.update()
 
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
             self._painting = False
             self._last = None
+            self._selection_start = None
+            self.update()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.fillRect(self.rect(), QColor("#202329"))
         x, y, w, h, _ = self._image_rect()
         base = self.original.resize((w, h), Image.Resampling.LANCZOS)
-        pix = QPixmap.fromImage(self._pil_to_qimage(base))
-        painter.drawPixmap(x, y, pix)
+        painter.drawPixmap(x, y, QPixmap.fromImage(self._pil_to_qimage(base)))
         overlay = Image.new("RGBA", (w, h), (255, 40, 130, 0))
         small_mask = self.mask.resize((w, h), Image.Resampling.NEAREST)
-        overlay.putalpha(small_mask.point(lambda v: int(v * 0.45)))
-        opix = QPixmap.fromImage(self._pil_to_qimage(overlay))
-        painter.drawPixmap(x, y, opix)
+        overlay.putalpha(small_mask.point(lambda v: int(v * 0.38)))
+        painter.drawPixmap(x, y, QPixmap.fromImage(self._pil_to_qimage(overlay)))
+        if self.selection is not None:
+            x1, y1, x2, y2 = self.selection
+            iw, ih = self.original.size
+            sx, sy = w / iw, h / ih
+            rect = QRect(
+                x + int(x1 * sx), y + int(y1 * sy),
+                max(1, int((x2 - x1) * sx)), max(1, int((y2 - y1) * sy))
+            )
+            painter.setPen(QPen(QColor("#35e6a1"), 3, Qt.PenStyle.SolidLine))
+            painter.drawRect(rect)
         painter.end()
 
     @staticmethod
     def _pil_to_qimage(image):
         image = image.convert("RGBA")
         data = image.tobytes("raw", "RGBA")
-        return QImage(data, image.width, image.height, image.width * 4, QImage.Format.Format_RGBA8888).copy()
+        return QImage(data, image.width, image.height, image.width * 4,
+                      QImage.Format.Format_RGBA8888).copy()
 
 
 class HairMaskEditor(QDialog):
-    """Editor de máscara y recorte de Pelo; conserva intacto el original."""
+    """Editor de selección del pelo; el original siempre permanece intacto."""
 
     def __init__(self, image_path: Path, data_root: Path, image_id: str, parent=None):
         super().__init__(parent)
@@ -115,56 +145,87 @@ class HairMaskEditor(QDialog):
         self.data_root = Path(data_root)
         self.image_id = image_id
         self.saved_paths = None
-        self.setWindowTitle("MotorLocal · Editor de máscara de Pelo")
-        self.resize(940, 660)
+        self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
+        self.resize(1040, 720)
 
         layout = QVBoxLayout(self)
-        help_label = QLabel("Pinta sobre el cabello para marcarlo. Cambia a Borrador para quitar zonas.")
+        help_label = QLabel(
+            "Arrastra sobre la fotografía para dibujar un recuadro alrededor del pelo. "
+            "Si necesitas más precisión, cambia a «Pincel» y marca solo el cabello."
+        )
+        help_label.setWordWrap(True)
         layout.addWidget(help_label)
         self.canvas = MaskCanvas(self.image_path)
         layout.addWidget(self.canvas, 1)
 
         tools = QHBoxLayout()
+        self.tool = QComboBox()
+        self.tool.addItem("Seleccionar recuadro (recomendado)", "rectangle")
+        self.tool.addItem("Pincel · dibujar máscara", "brush")
+        self.tool.currentIndexChanged.connect(
+            lambda _index: self.canvas.set_tool(self.tool.currentData())
+        )
+        tools.addWidget(QLabel("Selección"))
+        tools.addWidget(self.tool)
         self.mode = QComboBox()
         self.mode.addItems(["Pincel · añadir máscara", "Borrador · quitar máscara"])
-        self.mode.currentIndexChanged.connect(lambda i: setattr(self.canvas, "erase", i == 1))
+        self.mode.currentIndexChanged.connect(
+            lambda i: setattr(self.canvas, "erase", i == 1)
+        )
         tools.addWidget(self.mode)
         tools.addWidget(QLabel("Tamaño del pincel"))
         self.size = QSlider(Qt.Orientation.Horizontal)
         self.size.setRange(3, 160)
         self.size.setValue(28)
-        self.size.valueChanged.connect(lambda v: setattr(self.canvas, "brush", v))
+        self.size.valueChanged.connect(lambda value: setattr(self.canvas, "brush", value))
         tools.addWidget(self.size, 1)
-        self.undo_button = QPushButton("Deshacer")
-        self.undo_button.clicked.connect(self.canvas.undo)
-        tools.addWidget(self.undo_button)
+        undo = QPushButton("Deshacer")
+        undo.clicked.connect(self.canvas.undo)
+        tools.addWidget(undo)
         layout.addLayout(tools)
 
         actions = QHBoxLayout()
-        clear = QPushButton("Borrar máscara completa")
-        clear.clicked.connect(self.clear_mask)
+        clear = QPushButton("Quitar selección")
+        clear.clicked.connect(self.clear_selection)
         actions.addWidget(clear)
         actions.addStretch(1)
         cancel = QPushButton("Cancelar")
         cancel.clicked.connect(self.reject)
-        save = QPushButton("Guardar máscara y recorte")
+        save = QPushButton("Guardar recorte de pelo")
         save.clicked.connect(self.save)
         actions.addWidget(cancel)
         actions.addWidget(save)
         layout.addLayout(actions)
         center_dialog_on_parent(self, parent)
 
-    def clear_mask(self):
+    def clear_selection(self):
         self.canvas._snapshot()
         self.canvas.mask = Image.new("L", self.canvas.original.size, 0)
         self.canvas._draw = ImageDraw.Draw(self.canvas.mask)
+        self.canvas.selection = None
         self.canvas.update()
 
     def save(self):
+        if self.canvas.tool == "rectangle":
+            selection = self.canvas.selection
+            if selection is None:
+                QMessageBox.warning(
+                    self, "Falta seleccionar la zona",
+                    "Arrastra sobre la fotografía para dibujar el recuadro que contiene el pelo."
+                )
+                return
+            x1, y1, x2, y2 = selection
+            if x2 - x1 < 4 or y2 - y1 < 4:
+                QMessageBox.warning(self, "Recuadro demasiado pequeño",
+                                    "Dibuja un recuadro algo más grande alrededor del pelo.")
+                return
+            self.canvas.mask = Image.new("L", self.canvas.original.size, 0)
+            ImageDraw.Draw(self.canvas.mask).rectangle((x1, y1, x2, y2), fill=255)
         bbox = self.canvas.mask.getbbox()
         if not bbox:
-            QMessageBox.warning(self, "Máscara vacía", "Pinta primero la zona del cabello.")
+            QMessageBox.warning(self, "Selección vacía", "Selecciona primero la zona del cabello.")
             return
+
         token = uuid4().hex[:12]
         mask_dir = self.data_root / "BibliotecaVisual" / "Mascaras"
         crop_dir = self.data_root / "BibliotecaVisual" / "Recortes" / "Pelo"

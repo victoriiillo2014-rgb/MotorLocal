@@ -2,26 +2,16 @@ name: MotorLocal · Compilar Windows y publicar Release
 
 on:
   workflow_dispatch:
-    inputs:
-      release_version:
-        description: "Versión del Release (por ejemplo, v0.2.0)"
-        required: true
-        default: "v0.2.0"
-        type: string
-      publish_release:
-        description: "Publicar también en GitHub Releases"
-        required: true
-        default: true
-        type: boolean
   push:
-    branches:
-      - main
+    branches-ignore:
+      - distribution
   pull_request:
     branches:
       - main
 
 concurrency:
-  group: motorlocal-release-${{ github.ref }}
+  # Aísla las ejecuciones de PR de las de push para que no se cancelen entre sí.
+  group: motorlocal-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -44,26 +34,61 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
       - name: Comprobar sintaxis
-        run: python -m compileall -q src tests main.py
+        run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
         run: python -m pytest -q
+      - name: Crear actualizador independiente
+        run: python -m PyInstaller --noconfirm --clean --windowed --onefile --name MotorLocal-Actualizador updater/actualizador.py
       - name: Crear aplicación Windows
         run: |
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --icon=src/motorlocal/assets/motorlocal.ico --paths src --collect-all motorlocal --collect-all numpy --add-data "src/motorlocal/assets;motorlocal/assets" --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
       - name: Verificar catálogos incluidos en el ejecutable
         shell: pwsh
         run: |
-          $catalog = "dist\\MotorLocal\\_internal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+          $catalog = "dist\MotorLocal\_internal\motorlocal\modules\pelo\catalogs\colores.json"
           if (!(Test-Path $catalog)) {
-            $catalog = "dist\\MotorLocal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+            $catalog = "dist\MotorLocal\motorlocal\modules\pelo\catalogs\colores.json"
           }
           if (!(Test-Path $catalog)) {
             Write-Error "Falta colores.json dentro del paquete compilado. No se publicará esta versión."
-            Get-ChildItem "dist\\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
+            Get-ChildItem "dist\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
             exit 1
           }
           Write-Host "Catálogo verificado: $catalog"
-      - name: Empaquetar ZIP
+      - name: Incluir actualizador dentro de la carpeta MotorLocal
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "dist\MotorLocal\Actualizador" | Out-Null
+          Copy-Item "dist\MotorLocal-Actualizador.exe" "dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe" -Force
+      - name: Generar manifiesto incremental SHA-256
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist\MotorLocal").Path
+          $files = @()
+          Get-ChildItem $root -File -Recurse | Where-Object {
+            $_.FullName.Substring($root.Length + 1).Replace("\", "/") -ne "Actualizador/MotorLocal-Actualizador.exe"
+          } | ForEach-Object {
+            $relative = $_.FullName.Substring($root.Length + 1).Replace("\", "/")
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            $files += @{ path = $relative; sha256 = $hash; size = $_.Length }
+          }
+          $manifest = @{
+            repository = "victoriiillo2014-rgb/MotorLocal"
+            commit = "${{ github.sha }}"
+            version = "${{ github.sha }}"
+            files = $files
+          }
+          $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\MotorLocal\manifest.json" -Encoding utf8
+      - name: Publicar distribución incremental
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: distribution
+          publish_dir: dist/MotorLocal
+          keep_files: false
+          force_orphan: true
+      - name: Empaquetar ZIP de respaldo
         shell: pwsh
         run: |
           Compress-Archive -Path "dist\MotorLocal\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
@@ -75,10 +100,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Crear GitHub Release
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
-          name: MotorLocal ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
+          tag_name: latest
+          name: MotorLocal - Última versión
           generate_release_notes: true
-          files: dist/MotorLocal-Windows.zip
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/MotorLocal-Windows.zip
+            dist/MotorLocal-Actualizador.exe

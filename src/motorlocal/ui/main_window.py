@@ -1,3 +1,4 @@
+from uuid import uuid4
 from pathlib import Path
 import shutil
 from PySide6.QtCore import Qt
@@ -25,7 +26,7 @@ class MainWindow(QMainWindow):
         self.central = self.dbs.central()
         self.importer = ImageImporter(self.root, self.central)
         self.library = VisualLibrary(self.root, self.central)
-        self.hair = None  # La base especializada se abre solo al entrar en la clasificación
+        self.hair = None  # Se abre al consultar los estados de clasificación y aprendizaje
 
         base = QWidget()
         self.setCentralWidget(base)
@@ -63,11 +64,56 @@ class MainWindow(QMainWindow):
 
     def load(self):
         self.list.clear()
-        for row in self.library.list_images():
-            item = QListWidgetItem(f"{row['original_name']} ({row['width']}×{row['height']})")
-            item.setData(Qt.ItemDataRole.UserRole, row["image_id"])
+        classified = {}
+        try:
+            hair_db = self.dbs.module("pelo")
+            if self.hair is None:
+                self.hair = HairService(hair_db)
+            status_rows = hair_db.execute(
+                """
+                SELECT hr.image_id,
+                       COUNT(DISTINCT hr.reference_id) AS reference_count,
+                       COUNT(DISTINCT hf.feedback_id) AS feedback_count
+                FROM hair_references hr
+                LEFT JOIN hair_exam_feedback hf ON hf.reference_id = hr.reference_id
+                GROUP BY hr.image_id
+                """
+            ).fetchall()
+            classified = {
+                row["image_id"]: (
+                    int(row["reference_count"] or 0),
+                    int(row["feedback_count"] or 0),
+                )
+                for row in status_rows
+            }
+        except Exception as exc:
+            self.status.setText(f"No se pudo consultar el aprendizaje de Pelo: {exc}")
+
+        image_rows = self.library.list_images()
+        for row in image_rows:
+            image_id = row["image_id"]
+            reference_count, feedback_count = classified.get(image_id, (0, 0))
+            if reference_count:
+                mark = "✓ Verificada"
+                if feedback_count:
+                    mark += " · 🧠 Corregida / aprendizaje confirmado"
+            else:
+                mark = "○ Pendiente de revisar"
+            item = QListWidgetItem(
+                f"{mark}  |  {row['original_name']} ({row['width']}×{row['height']})"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, image_id)
+            item.setToolTip(
+                "Fotografía revisada y guardada como referencia de Pelo."
+                if reference_count else
+                "Está importada, pero todavía no ha sido revisada y clasificada."
+            )
             self.list.addItem(item)
-        self.status.setText(f"{self.list.count()} imágenes · {self.root}")
+        self.status.setText(
+            f"{self.list.count()} imágenes · ✓ Verificadas: "
+            f"{sum(1 for count, _ in classified.values() if count)} · "
+            f"Pendientes de revisar: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
+        )
 
     def import_images(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -120,16 +166,60 @@ class MainWindow(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
-        dialog.resize(700, 720)
+
+        # Ventana amplia: previsualización fija a la izquierda y todos los
+        # campos en una cuadrícula compacta a la derecha, sin scroll vertical.
+        screen = self.screen()
+        available = screen.availableGeometry() if screen else self.geometry()
+        dialog_width = max(900, min(1600, available.width() - 36))
+        dialog_height = max(560, min(820, available.height() - 48))
+        dialog.resize(dialog_width, dialog_height)
+        dialog.setMinimumSize(min(900, available.width() - 20), min(560, available.height() - 20))
+
         dialog_layout = QVBoxLayout(dialog)
-        scroll = QScrollArea(dialog)
-        scroll.setWidgetResizable(True)
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(12)
+
+        preview_panel = QWidget()
+        preview_panel.setFixedWidth(230)
+        preview_layout = QVBoxLayout(preview_panel)
+        preview_layout.setContentsMargins(4, 4, 4, 4)
+        preview_layout.addWidget(QLabel("Fotografía original"))
+        original_preview = QLabel()
+        original_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        original_preview.setMinimumSize(210, 190)
+        original_pixmap = QPixmap(str(original_path))
+        if not original_pixmap.isNull():
+            original_preview.setPixmap(original_pixmap.scaled(
+                210, 190, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+        preview_layout.addWidget(original_preview)
+        preview_layout.addWidget(QLabel("Recorte de pelo que estás clasificando"))
+        crop_preview = QLabel()
+        crop_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        crop_preview.setMinimumSize(210, 220)
+        crop_path = self.root / editor.saved_paths["crop"]
+        crop_pixmap = QPixmap(str(crop_path))
+        if not crop_pixmap.isNull():
+            crop_preview.setPixmap(crop_pixmap.scaled(
+                210, 220, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation
+            ))
+        else:
+            crop_preview.setText("No se pudo cargar el recorte")
+        preview_layout.addWidget(crop_preview, 1)
+        preview_layout.addStretch(1)
+        content_layout.addWidget(preview_panel)
+
         form_widget = QWidget()
-        form = QFormLayout(form_widget)
-        scroll.setWidget(form_widget)
-        dialog_layout.addWidget(scroll, 1)
+        form = QGridLayout(form_widget)
+        form.setContentsMargins(4, 4, 4, 4)
+        form.setHorizontalSpacing(8)
+        form.setVerticalSpacing(6)
         fields = {}
         custom_fields = {}
+        cards = []
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
         field_catalogs = [
             ("Color", "colores.json"),
@@ -147,6 +237,26 @@ class MainWindow(QMainWindow):
             ("Peluca o extensión", "pelucas_y_extensiones.json"),
             ("Accesorios", "accesorios.json"),
         ]
+
+        def add_field_card(field_name, combo, custom=None):
+            card = QWidget()
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(3, 3, 3, 3)
+            card_layout.setSpacing(3)
+            row_layout = QHBoxLayout()
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            label = QLabel(field_name)
+            label.setWordWrap(True)
+            label.setMinimumWidth(76)
+            label.setMaximumWidth(105)
+            row_layout.addWidget(label)
+            combo.setMinimumWidth(0)
+            row_layout.addWidget(combo, 1)
+            card_layout.addLayout(row_layout)
+            if custom is not None:
+                card_layout.addWidget(custom)
+            return card
+
         try:
             for field_name, filename in field_catalogs:
                 catalog = load_catalog(catalog_dir / filename)
@@ -154,7 +264,7 @@ class MainWindow(QMainWindow):
                 combo.addItem("No especificado")
                 combo.addItems([item["label"] for item in catalog["items"]])
                 custom = QLineEdit()
-                custom.setPlaceholderText("Escribe el valor personalizado")
+                custom.setPlaceholderText("Valor personalizado")
                 custom.setVisible(False)
                 combo.currentTextChanged.connect(
                     lambda text, edit=custom: edit.setVisible(
@@ -163,8 +273,7 @@ class MainWindow(QMainWindow):
                 )
                 fields[field_name] = combo
                 custom_fields[field_name] = custom
-                form.addRow(field_name, combo)
-                form.addRow("", custom)
+                cards.append(add_field_card(field_name, combo, custom))
         except CatalogError as exc:
             QMessageBox.critical(self, "Error de catálogo", str(exc))
             return
@@ -177,10 +286,23 @@ class MainWindow(QMainWindow):
             combo = QComboBox()
             combo.addItems(values)
             fields[field_name] = combo
-            form.addRow(field_name, combo)
+            cards.append(add_field_card(field_name, combo))
 
+        # Cuatro columnas por cuatro filas: todos los desplegables quedan
+        # a la vista. Cada tarjeta usa etiqueta y desplegable en horizontal.
+        columns = 4
+        for index, card in enumerate(cards):
+            form.addWidget(card, index // columns, index % columns)
+        for column in range(columns):
+            form.setColumnStretch(column, 1)
+        content_layout.addWidget(form_widget, 1)
+        dialog_layout.addLayout(content_layout, 1)
         notes = QLineEdit()
-        form.addRow("Notas", notes)
+        notes.setPlaceholderText("Notas adicionales (opcional)")
+        notes_row = QHBoxLayout()
+        notes_row.addWidget(QLabel("Notas"))
+        notes_row.addWidget(notes, 1)
+        dialog_layout.addLayout(notes_row)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
@@ -209,6 +331,7 @@ class MainWindow(QMainWindow):
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
             self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
+            self.load()
             QMessageBox.information(
                 self, "Guardado",
                 "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
@@ -216,41 +339,49 @@ class MainWindow(QMainWindow):
             )
 
     def run_local_exam(self):
+        # El examen es independiente de la biblioteca: el usuario puede
+        # seleccionar cualquier fotografía y MotorLocal la examina.
         image_path, _ = QFileDialog.getOpenFileName(
             self,
-            "Examen local · Selecciona una fotografía",
+            "Examen local · Elige una fotografía para examinar",
             "",
-            "Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff)",
+            "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)",
         )
         if not image_path:
             return
 
+        # Para evitar que el fondo contamine el análisis, se delimita el pelo
+        # en el editor. Aquí no se piden características: eso lo hace el motor.
+        exam_id = "exam_" + uuid4().hex[:12]
+        editor = HairMaskEditor(Path(image_path), self.root, exam_id, self)
+        if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
+            return
+        analysis_path = self.root / editor.saved_paths["crop"]
+
         try:
-            # La base solo aporta referencias ya clasificadas. No se consulta el hash,
-            # nombre ni identidad de la foto seleccionada para averiguar si existe.
             hair_db = self.dbs.module("pelo")
             if self.hair is None:
                 self.hair = HairService(hair_db)
+            # Solo se comparan recortes de cabello guardados como referencias.
             hair_rows = hair_db.execute(
-                "SELECT image_id, attributes_json FROM hair_references"
+                "SELECT reference_id, attributes_json, crop_path FROM hair_references "
+                "WHERE crop_path IS NOT NULL AND crop_path != ''"
             ).fetchall()
-            image_rows = self.central.execute(
-                "SELECT image_id, relative_path FROM images"
-            ).fetchall()
-            paths = {row["image_id"]: row["relative_path"] for row in image_rows}
             references = []
             for row in hair_rows:
-                relative_path = paths.get(row["image_id"])
-                if not relative_path:
-                    continue
+                crop_path = Path(row["crop_path"])
+                if not crop_path.is_absolute():
+                    crop_path = self.root / crop_path
                 try:
                     attributes = json.loads(row["attributes_json"])
                 except (TypeError, json.JSONDecodeError):
                     continue
-                references.append({
-                    "path": str(self.root / relative_path),
-                    "attributes": attributes,
-                })
+                if crop_path.is_file() and isinstance(attributes, dict):
+                    references.append({
+                        "reference_id": row["reference_id"],
+                        "path": str(crop_path),
+                        "attributes": attributes,
+                    })
         except Exception as exc:
             QMessageBox.critical(self, "No se pudo preparar el examen", str(exc))
             return
@@ -258,14 +389,19 @@ class MainWindow(QMainWindow):
         if not references:
             QMessageBox.information(
                 self,
-                "Faltan referencias clasificadas",
-                "Para realizar el examen local, primero importa y clasifica algunas fotografías de Pelo.",
+                "Faltan referencias",
+                "Todavía no hay recortes de Pelo clasificados con los que comparar. "
+                "Primero clasifica algunas fotografías desde la biblioteca.",
             )
             return
 
         self.exam_button.setEnabled(False)
-        self.status.setText("Examen local: comparando referencias…")
-        self.exam_worker = ExamWorker(image_path, references, self)
+        self.status.setText("Examen local: revisando la fotografía…")
+        self.exam_worker = ExamWorker(
+            str(analysis_path), references, self, display_path=image_path
+        )
+        self.exam_worker.exam_id = exam_id
+        self.exam_worker.crop_path = str(analysis_path)
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
@@ -273,8 +409,34 @@ class MainWindow(QMainWindow):
 
     def show_vision_exam_result(self, result):
         if self.exam_worker is not None:
-            dialog = ExamResultDialog(self.exam_worker.image_path, result, self)
-            dialog.exec()
+            dialog = ExamResultDialog(
+                self.exam_worker.display_path,
+                result,
+                self,
+                exam_id=self.exam_worker.exam_id,
+                crop_path=self.exam_worker.crop_path,
+            )
+            if dialog.exec() == QDialog.DialogCode.Accepted and dialog.feedback_entries:
+                try:
+                    if self.hair is None:
+                        self.hair = HairService(self.dbs.module("pelo"))
+                    saved = self.hair.save_exam_feedback(
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                    )
+                    learning_id = self.hair.save_learning_example(
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                    )
+                    message = f"Se han guardado {saved} correcciones confirmadas."
+                    if learning_id:
+                        message += "\nEl recorte se ha añadido como un ejemplo nuevo a la base de aprendizaje. Los ejemplos anteriores se conservan."
+                    else:
+                        message += "\nNo había características confirmadas suficientes para crear un ejemplo de aprendizaje."
+                    self.load()
+                    QMessageBox.information(self, "Aprendizaje guardado", message)
+                except Exception as exc:
+                    QMessageBox.critical(
+                        self, "No se pudieron guardar las correcciones", str(exc)
+                    )
 
     def show_vision_exam_error(self, message):
         QMessageBox.critical(self, "No se pudo completar el examen", message)
