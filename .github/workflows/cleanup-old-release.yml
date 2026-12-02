@@ -1,0 +1,24 @@
+name: Retirar Release pública anterior
+
+on:
+  push:
+    branches:
+      - maintenance/cleanup-public-release
+
+permissions:
+  contents: write
+
+jobs:
+  remove-old-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Eliminar v0.1.1 publicada por el workflow anterior
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.1 >/dev/null 2>&1; then
+            gh release delete v0.1.1 --yes --cleanup-tag
+            echo "Release v0.1.1 retirada."
+          else
+            echo "No existe la Release v0.1.1; nada que eliminar."
+          fi
