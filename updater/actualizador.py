@@ -283,7 +283,8 @@ class Updater:
             [str(new_exe), "--resume-update", "--root", str(self.root_folder.get())],
             cwd=str(updater_dir), close_fds=True,
         )
-        self.root.after(0, self.root.destroy)
+        # Dejar que el hilo actual termine y libere la ventana antes de cerrarla.
+        self.root.after(500, self.root.destroy)
         return True
 
     def ui(self, percent, status):
