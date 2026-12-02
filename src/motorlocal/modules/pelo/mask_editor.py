@@ -146,6 +146,12 @@ class HairMaskEditor(QDialog):
         self.image_id = image_id
         self.saved_paths = None
         self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
+        # Mostrar también minimizar y maximizar/restaurar en la barra de título.
+        self.setWindowFlags(
+            self.windowFlags()
+            | Qt.WindowType.WindowMinimizeButtonHint
+            | Qt.WindowType.WindowMaximizeButtonHint
+        )
         screen = (parent.screen() if parent else None)
         available = screen.availableGeometry() if screen else None
         # El editor debe abrir en una ventana compacta, no maximizada:
