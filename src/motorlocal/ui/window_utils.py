@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QRect
 from PySide6.QtWidgets import QApplication, QWidget
 
 
@@ -16,6 +15,8 @@ def fit_and_center_window(window: QWidget, preferred_width: int | None = None,
     area = screen.availableGeometry()
     width = preferred_width or window.width()
     height = preferred_height or window.height()
+    window.setMinimumSize(min(window.minimumWidth(), area.width()), min(window.minimumHeight(), area.height()))
+    window.setMaximumSize(area.size())
     width = min(max(window.minimumWidth(), width), area.width())
     height = min(max(window.minimumHeight(), height), area.height())
     window.resize(width, height)
@@ -30,6 +31,8 @@ def center_dialog_on_parent(dialog: QWidget, parent: QWidget | None = None) -> N
     if screen is None:
         return
     area = screen.availableGeometry()
+    dialog.setMinimumSize(min(dialog.minimumWidth(), area.width()), min(dialog.minimumHeight(), area.height()))
+    dialog.setMaximumSize(area.size())
     width = min(dialog.width(), area.width())
     height = min(dialog.height(), area.height())
     dialog.resize(width, height)
