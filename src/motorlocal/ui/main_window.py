@@ -44,14 +44,14 @@ class MainWindow(QMainWindow):
         self.exam_worker = None
         for index, button in enumerate((self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button)):
             button.setMinimumWidth(0)
-            bar.addWidget(button, index // 3, index % 3)
+            bar.addWidget(button, index // 2, index % 2)
         lay.addLayout(bar)
 
         split = QSplitter()
         self.list = QListWidget()
         self.preview = QLabel("Selecciona una imagen")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(320, 320)
+        self.preview.setMinimumSize(120, 100)
         split.addWidget(self.list)
         split.addWidget(self.preview)
         lay.addWidget(split)
