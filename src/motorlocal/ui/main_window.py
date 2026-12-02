@@ -153,7 +153,7 @@ class MainWindow(QMainWindow):
             ("Moño", "monos.json"),
             ("Capas y degradados", "capas_y_degradados.json"),
             ("Partición", "particiones.json"),
-            ("Peluca o extensión", "pelucas.json"),
+            ("Peluca o extensión", "pelucas_y_extensiones.json"),
             ("Accesorios", "accesorios.json"),
         ]
 
