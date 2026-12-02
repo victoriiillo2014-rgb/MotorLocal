@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
-MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
+MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 APP_NAME = "MotorLocal.exe"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
@@ -90,23 +90,46 @@ def extract_verified_package(archive_path, stage, files):
     stage = Path(stage)
     with zipfile.ZipFile(archive_path, "r") as archive:
         actual = set()
+        infos = {}
         for info in archive.infolist():
             if info.is_dir():
                 continue
             name = safe_path(info.filename).as_posix()
             if name in actual:
                 raise RuntimeError("El ZIP contiene una ruta duplicada: " + name)
+            # No aceptar enlaces simbólicos ni entradas especiales del ZIP.
+            mode = (info.external_attr >> 16) & 0o170000
+            if mode == 0o120000:
+                raise RuntimeError("El ZIP contiene un enlace simbólico no permitido: " + name)
             actual.add(name)
+            infos[name] = info
         expected = set(files)
         if actual != expected:
             raise RuntimeError(f"El ZIP no coincide con el manifiesto. Faltan: {sorted(expected-actual)[:8]}; sobran: {sorted(actual-expected)[:8]}")
         for name, (rel, expected_sha, expected_size) in files.items():
+            info = infos[name]
+            if info.file_size != expected_size:
+                raise RuntimeError(
+                    f"El tamaño interno del ZIP no coincide para: {name}\\n"
+                    f"Tamaño esperado: {expected_size} bytes\\n"
+                    f"Tamaño indicado por el ZIP: {info.file_size} bytes\\n"
+                    "El paquete se ha rechazado; no se ha instalado ningún archivo."
+                )
             dest = stage / rel
             dest.parent.mkdir(parents=True, exist_ok=True)
-            with archive.open(name) as source, dest.open("wb") as output:
+            with archive.open(info) as source, dest.open("wb") as output:
                 shutil.copyfileobj(source, output)
-            if dest.stat().st_size != expected_size or digest(dest) != expected_sha:
-                raise RuntimeError("No coincide la verificación del archivo extraído: " + name)
+            received_size = dest.stat().st_size
+            received_sha = digest(dest)
+            if received_size != expected_size or received_sha != expected_sha:
+                raise RuntimeError(
+                    f"Falló la verificación del archivo: {name}\\n"
+                    f"Tamaño esperado: {expected_size} bytes\\n"
+                    f"Tamaño recibido: {received_size} bytes\\n"
+                    f"SHA-256 esperado: {expected_sha}\\n"
+                    f"SHA-256 recibido: {received_sha}\\n"
+                    "El paquete se ha rechazado; no se ha instalado ningún archivo."
+                )
 
 
 def find_motor_executable(root):
