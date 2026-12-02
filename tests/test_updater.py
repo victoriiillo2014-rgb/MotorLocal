@@ -6,16 +6,16 @@ from updater.actualizador import find_motor_executable, safe_path
 
 
 def test_safe_path_normalizes_windows_manifest_separators():
-    assert safe_path(r"_internal\\python311.dll") == Path("_internal/python311.dll")
+    assert safe_path("_internal" + chr(92) + "python311.dll") == Path("_internal/python311.dll")
 
 
 @pytest.mark.parametrize(
     "value",
     [
-        "../outside.txt",
-        r"..\\outside.txt",
+        ".." + chr(92) + "outside.txt",
+        ".." + chr(92) + "outside.txt",
         "/absolute/file",
-        r"C:\\Windows\\system.ini",
+        "C:" + chr(92) + "Windows" + chr(92) + "system.ini",
         "Datos/motor_central.db",
         "datos/pelo.db",
         "BibliotecaVisual/foto.png",
