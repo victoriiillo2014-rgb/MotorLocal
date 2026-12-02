@@ -1,43 +1,54 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QThread, Signal, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QVBoxLayout, QLabel, QPushButton, QTextEdit
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
+    QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
+    QTableWidgetItem, QVBoxLayout, QWidget,
+)
 
-from motorlocal.core.hair_exam import LocalExamError, run_local_hair_exam
 from motorlocal.ui.window_utils import center_dialog_on_parent
 
 
-class ExamWorker(QThread):
-    result_ready = Signal(str)
-    error_ready = Signal(str)
-
-    def __init__(self, analysis_path: str, references: list[dict], parent=None, display_path=None):
-        super().__init__(parent)
-        self.analysis_path = analysis_path
-        self.display_path = display_path or analysis_path
-        self.references = references
-
-    def run(self):
-        try:
-            self.result_ready.emit(run_local_hair_exam(self.analysis_path, self.references))
-        except LocalExamError as exc:
-            self.error_ready.emit(str(exc))
-        except Exception as exc:
-            self.error_ready.emit("Error inesperado durante el examen local: " + str(exc))
+FIELDS = [
+    "Color", "Longitud", "Textura", "Flequillo", "Peinado", "Corte",
+    "Recogido", "Coleta", "Trenza", "Moño", "Capas y degradados",
+    "Partición", "Peluca o extensión", "Accesorios", "Volumen", "Acabado",
+]
+STATUS_LABELS = {
+    "Pendiente": None,
+    "Correcto": "correct",
+    "Parcialmente correcto": "partial",
+    "Incorrecto": "wrong",
+    "No identificado": "unknown",
+}
 
 
 class ExamResultDialog(QDialog):
-    def __init__(self, image_path: str, result: str, parent=None):
+    def __init__(
+        self, image_path: str, result: str, parent=None,
+        exam_id: str = "", crop_path: str = "",
+    ):
         super().__init__(parent)
-        self.setWindowTitle("MotorLocal · Resultado del examen local")
-        self.resize(720, 600)
+        self.setWindowTitle("MotorLocal · Resultado y aprendizaje del examen")
+        self.resize(1120, 790)
+        self.exam_id = exam_id
+        self.crop_path = crop_path
+        self.feedback_entries = []
+        self.use_learning_example = QCheckBox(
+            "Guardar este recorte como nuevo ejemplo para futuros exámenes "
+            "(solo con las correcciones que confirme)"
+        )
+        self.use_learning_example.setChecked(True)
+
         layout = QVBoxLayout(self)
-        title = QLabel("Resultado del examen")
+        title = QLabel("Resultado del examen de Pelo")
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(title)
         layout.addWidget(QLabel(
-            "Resultado conservador basado exclusivamente en recortes de cabello clasificados."
+            "Revisa cada característica. Si el motor acierta solo una parte, "
+            "marca los valores correctos y escribe la corrección final."
         ))
 
         image_label = QLabel()
@@ -45,16 +56,116 @@ class ExamResultDialog(QDialog):
         pixmap = QPixmap(image_path)
         if not pixmap.isNull():
             image_label.setPixmap(pixmap.scaled(
-                240, 240, Qt.AspectRatioMode.KeepAspectRatio,
+                180, 180, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation
             ))
-        layout.addWidget(image_label)
+        layout.addWidget(image_label, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        self.result = QTextEdit()
-        self.result.setReadOnly(True)
-        self.result.setPlainText(result)
-        layout.addWidget(self.result, 1)
-        close = QPushButton("Cerrar")
-        close.clicked.connect(self.accept)
-        layout.addWidget(close)
+        parsed = {}
+        for line in result.splitlines():
+            if line.startswith("• ") and ":" in line:
+                field, value = line[2:].split(":", 1)
+                parsed[field.strip()] = value.strip()
+
+        self.table = QTableWidget(len(FIELDS), 4, self)
+        self.table.setHorizontalHeaderLabels([
+            "Característica", "Resultado del motor",
+            "Evaluación", "Corrección / valor final",
+        ])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setWordWrap(True)
+        self.table.setAlternatingRowColors(True)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+
+        self.status_boxes = {}
+        self.correction_edits = {}
+        self.value_checks = {}
+        for row, field in enumerate(FIELDS):
+            predicted = parsed.get(field, "No identificado")
+            self.table.setItem(row, 0, QTableWidgetItem(field))
+            self.table.setItem(row, 1, QTableWidgetItem(predicted))
+
+            status = QComboBox()
+            status.addItems(list(STATUS_LABELS))
+            if predicted.casefold() in {"no identificado", "no especificado", "no especificada"}:
+                status.setCurrentText("No identificado")
+            self.status_boxes[field] = status
+            self.table.setCellWidget(row, 2, status)
+
+            cell = QWidget()
+            cell_layout = QVBoxLayout(cell)
+            cell_layout.setContentsMargins(4, 2, 4, 2)
+            tokens = [part.strip() for part in predicted.split(";") if part.strip()]
+            checks = []
+            if tokens and predicted.casefold() not in {
+                "no identificado", "no especificado", "no especificada"
+            }:
+                values_row = QHBoxLayout()
+                values_row.addWidget(QLabel("Aciertos:"))
+                for token in tokens:
+                    check = QCheckBox(token)
+                    check.setChecked(True)
+                    checks.append((token, check))
+                    values_row.addWidget(check)
+                values_row.addStretch(1)
+                cell_layout.addLayout(values_row)
+            self.value_checks[field] = checks
+
+            correction = QLineEdit()
+            correction.setPlaceholderText(
+                "Escribe el valor correcto si hay que corregirlo"
+            )
+            self.correction_edits[field] = correction
+            cell_layout.addWidget(correction)
+            self.table.setCellWidget(row, 3, cell)
+            self.table.setRowHeight(row, 62)
+
+            def update_checks(label, field_name=field):
+                for _, check in self.value_checks[field_name]:
+                    check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
+            status.currentTextChanged.connect(update_checks)
+
+        layout.addWidget(self.table, 1)
+        layout.addWidget(self.use_learning_example)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText(
+            "Guardar correcciones"
+        )
+        buttons.accepted.connect(self._collect_and_accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
         center_dialog_on_parent(self, parent)
+
+    def _collect_and_accept(self):
+        entries = []
+        for field in FIELDS:
+            label = self.status_boxes[field].currentText()
+            verdict = STATUS_LABELS[label]
+            if verdict is None:
+                continue
+            predicted = self.table.item(FIELDS.index(field), 1).text()
+            accepted = [
+                token for token, check in self.value_checks[field]
+                if check.isChecked()
+            ]
+            corrected = self.correction_edits[field].text().strip()
+            if verdict == "correct" and not corrected:
+                corrected = predicted
+            if verdict == "unknown":
+                accepted = []
+                corrected = ""
+            entries.append({
+                "field_name": field,
+                "predicted_value": predicted,
+                "accepted_values": accepted,
+                "corrected_value": corrected,
+                "verdict": verdict,
+            })
+        self.feedback_entries = entries
+        self.accept()
