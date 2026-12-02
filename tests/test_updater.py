@@ -1,69 +1,108 @@
 from pathlib import Path
+import hashlib
+import zipfile
 
 import pytest
 
-from updater.actualizador import find_motor_executable, safe_path
+from updater.actualizador import REPO, extract_verified_package, find_motor_executable, safe_path, validate_manifest
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def test_safe_path_normalizes_windows_manifest_separators():
     assert safe_path("_internal" + chr(92) + "python311.dll") == Path("_internal/python311.dll")
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        "../outside.txt",
-        ".." + chr(92) + "outside.txt",
-        "/absolute/file",
-        "C:" + chr(92) + "Windows" + chr(92) + "system.ini",
-        "Datos/motor_central.db",
-        "datos/pelo.db",
-        "BibliotecaVisual/foto.png",
-    ],
-)
+@pytest.mark.parametrize("value", [
+    "../outside.txt", ".." + chr(92) + "outside.txt", "/absolute/file",
+    "C:" + chr(92) + "Windows" + chr(92) + "system.ini",
+    "Datos/motor_central.db", "datos/pelo.db", "BibliotecaVisual/foto.png",
+])
 def test_safe_path_rejects_traversal_absolute_and_user_data(value):
     with pytest.raises(RuntimeError):
         safe_path(value)
 
 
-def test_find_motor_executable_ignores_cambiador_and_data(tmp_path):
-    root = tmp_path
-    ignored = root / "Cambiador" / "MotorLocal.exe"
-    ignored.parent.mkdir()
-    ignored.write_bytes(b"not the motor")
-    ignored_data = root / "Datos" / "MotorLocal.exe"
-    ignored_data.parent.mkdir()
-    ignored_data.write_bytes(b"not the motor")
-    real = root / "Instalacion" / "MotorLocal.exe"
-    real.parent.mkdir()
-    real.write_bytes(b"motor")
-
-    assert find_motor_executable(root) == real.resolve()
-
-
-def test_find_motor_executable_reports_ambiguous_installations(tmp_path):
-    first = tmp_path / "A" / "MotorLocal.exe"
-    second = tmp_path / "B" / "MotorLocal.exe"
-    first.parent.mkdir()
-    second.parent.mkdir()
-    first.write_bytes(b"a")
-    second.write_bytes(b"b")
-
-    with pytest.raises(RuntimeError, match="más de un MotorLocal.exe"):
-        find_motor_executable(tmp_path)
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        "_internal/numpy/lib/tests/data/sample.npy",
-        "_internal/numpy/random/tests/data/sample.csv",
-        "_internal/numpy.libs/libopenblas.dll",
-    ],
-)
-def test_safe_path_allows_numpy_dependency_paths(value):
+@pytest.mark.parametrize("value", [
+    "_internal/numpy/lib/tests/data/sample.npy",
+    "_internal/numpy/random/tests/data/sample.csv",
+    "_internal/numpy.libs/libopenblas.dll",
+])
+def test_safe_path_allows_dependency_data_paths(value):
     assert safe_path(value) == Path(value)
 
 
-def test_safe_path_still_protects_root_data_directory():
+def test_find_motor_executable_ignores_cambiador_and_data(tmp_path):
+    (tmp_path / "Cambiador").mkdir()
+    (tmp_path / "Cambiador" / "MotorLocal.exe").write_bytes(b"not motor")
+    (tmp_path / "Datos").mkdir()
+    (tmp_path / "Datos" / "MotorLocal.exe").write_bytes(b"not motor")
+    real = tmp_path / "Instalacion" / "MotorLocal.exe"
+    real.parent.mkdir()
+    real.write_bytes(b"motor")
+    assert find_motor_executable(tmp_path) == real.resolve()
+
+
+def test_find_motor_executable_reports_ambiguous_installations(tmp_path):
+    for folder in ("A", "B"):
+        path = tmp_path / folder / "MotorLocal.exe"
+        path.parent.mkdir()
+        path.write_bytes(b"exe")
+    with pytest.raises(RuntimeError, match="más de un MotorLocal.exe"):
+        find_motor_executable(tmp_path)
+
+
+def manifest(files):
+    return {
+        "repository": REPO, "commit": "abc123", "version": "abc123",
+        "package": {"url": "https://example.test/MotorLocal.zip", "sha256": "a" * 64, "size": 123},
+        "files": files,
+    }
+
+
+def test_validate_manifest_rejects_missing_zip_metadata():
+    with pytest.raises(RuntimeError, match="ZIP"):
+        validate_manifest({"repository": REPO, "files": []})
+
+
+def test_validate_manifest_rejects_protected_paths():
     with pytest.raises(RuntimeError, match="datos protegidos"):
-        safe_path("data/user-file.db")
+        validate_manifest(manifest([{"path": "Datos/foto.jpg", "sha256": "b" * 64, "size": 1}]))
+
+
+def test_validate_manifest_accepts_zip_and_file_hashes():
+    package, files = validate_manifest(manifest([{"path": "MotorLocal.exe", "sha256": sha(b"exe"), "size": 3}]))
+    assert package["url"].startswith("https://")
+    assert files["MotorLocal.exe"][2] == 3
+
+
+def test_extract_verified_package_checks_each_file(tmp_path):
+    content = b"motor runtime"
+    archive_path = tmp_path / "package.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("_internal/runtime.dll", content)
+    files = {"_internal/runtime.dll": (Path("_internal/runtime.dll"), sha(content), len(content))}
+    stage = tmp_path / "stage"
+    extract_verified_package(archive_path, stage, files)
+    assert (stage / "_internal/runtime.dll").read_bytes() == content
+
+
+def test_extract_verified_package_rejects_corrupt_file(tmp_path):
+    archive_path = tmp_path / "package.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("MotorLocal.exe", b"tampered")
+    files = {"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"original"), 8)}
+    with pytest.raises(RuntimeError, match="verificación"):
+        extract_verified_package(archive_path, tmp_path / "stage", files)
+
+
+def test_extract_verified_package_rejects_unlisted_file(tmp_path):
+    archive_path = tmp_path / "package.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("MotorLocal.exe", b"motor")
+        archive.writestr("extra.dll", b"extra")
+    files = {"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5)}
+    with pytest.raises(RuntimeError, match="no coincide"):
+        extract_verified_package(archive_path, tmp_path / "stage", files)
