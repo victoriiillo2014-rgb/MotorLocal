@@ -75,4 +75,6 @@ jobs:
           make_latest: true
           overwrite_files: true
           fail_on_unmatched_files: true
-          files: |\n            dist/MotorLocal-Windows.zip\n            dist/MotorLocal-Actualizador.exe
+          files: |
+            dist/MotorLocal-Windows.zip
+            dist/MotorLocal-Actualizador.exe
