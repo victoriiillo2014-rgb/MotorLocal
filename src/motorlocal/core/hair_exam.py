@@ -107,6 +107,7 @@ def exam_from_references(
     for reference in references:
         path = reference.get("path")
         attrs = reference.get("attributes", {})
+        reference_id = reference.get("reference_id")
         if not path or not Path(path).is_file() or not isinstance(attrs, dict):
             continue
         try:
@@ -114,7 +115,7 @@ def exam_from_references(
         except LocalExamError:
             unreadable += 1
             continue
-        scored.append((score, attrs))
+        scored.append((score, attrs, reference_id))
 
     if not scored:
         if unreadable:
@@ -125,7 +126,7 @@ def exam_from_references(
         raise LocalExamError("No se encontraron referencias de Pelo válidas para comparar.")
 
     scored.sort(key=lambda item: item[0], reverse=True)
-    best_score, best_attrs = scored[0]
+    best_score, best_attrs, best_reference_id = scored[0]
     fields = [
         "Color", "Longitud", "Textura", "Flequillo", "Peinado", "Corte",
         "Recogido", "Coleta", "Trenza", "Moño", "Capas y degradados",
@@ -148,11 +149,12 @@ def exam_from_references(
     # para detectar contradicciones entre referencias casi igual de próximas;
     # nunca se usan para rellenar campos que falten en la ficha principal.
     close_references = [
-        attrs for score, attrs in scored[1:max(2, top_k)]
+        attrs for score, attrs, _reference_id in scored[1:max(2, top_k)]
         if best_score - score < MIN_ATTRIBUTE_MARGIN
     ]
     lines = [
         "EXAMEN LOCAL · RESULTADO CONSERVADOR",
+        f"ID_REFERENCIA:{best_reference_id or ''}",
         "",
         "He encontrado una referencia parecida. Solo indico los datos que esa ficha "
         "respalda y que no contradicen otra referencia prácticamente igual de cercana.",
