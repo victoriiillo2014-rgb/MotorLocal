@@ -80,12 +80,6 @@ class ExamResultDialog(QDialog):
         self.crop_path = crop_path
         self.feedback_entries = []
         self.reference_id = ""
-        self.use_learning_example = QCheckBox(
-            "Guardar este recorte como nuevo ejemplo para futuros exámenes "
-            "(solo con las correcciones que confirme)"
-        )
-        self.use_learning_example.setChecked(False)
-
         layout = QVBoxLayout(self)
         title = QLabel("Resultado del examen de Pelo")
         title.setStyleSheet("font-size: 18px; font-weight: bold;")
@@ -192,7 +186,6 @@ class ExamResultDialog(QDialog):
             status.currentTextChanged.connect(update_checks)
 
         layout.addWidget(self.table, 1)
-        layout.addWidget(self.use_learning_example)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
