@@ -78,8 +78,8 @@ jobs:
         if: github.ref == 'refs/heads/main' && ((github.event_name == 'push') || (github.event_name == 'workflow_dispatch' && inputs.publish_release))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
-          name: MotorLocal ${{ github.event_name == 'workflow_dispatch' && inputs.release_version || format('v0.2.{0}', github.run_number) }}
+          tag_name: latest
+          name: MotorLocal - Última versión
           generate_release_notes: true
           make_latest: true
           overwrite_files: true
