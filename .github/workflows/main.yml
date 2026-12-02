@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - "**"
+    paths-ignore:
+      - "distribution/**"
   pull_request:
     branches:
       - main
@@ -33,7 +35,7 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
       - name: Comprobar sintaxis
-        run: python -m compileall -q src tests main.py
+        run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
         run: python -m pytest -q
       - name: Crear actualizador independiente
@@ -54,7 +56,33 @@ jobs:
             exit 1
           }
           Write-Host "Catálogo verificado: $catalog"
-      - name: Empaquetar ZIP
+      - name: Generar manifiesto incremental SHA-256
+        shell: pwsh
+        run: |
+          $root = (Resolve-Path "dist\\MotorLocal").Path
+          $files = @()
+          Get-ChildItem $root -File -Recurse | ForEach-Object {
+            $relative = $_.FullName.Substring($root.Length + 1).Replace("\\", "/")
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            $files += @{ path = $relative; sha256 = $hash; size = $_.Length }
+          }
+          $manifest = @{
+            repository = "victoriiillo2014-rgb/MotorLocal"
+            commit = "${{ github.sha }}"
+            version = "${{ github.sha }}"
+            files = $files
+          }
+          $manifest | ConvertTo-Json -Depth 8 | Set-Content "dist\\manifest.json" -Encoding utf8
+      - name: Publicar distribución incremental
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: distribution
+          publish_dir: dist
+          keep_files: false
+          force_orphan: true
+      - name: Empaquetar ZIP de respaldo
         shell: pwsh
         run: |
           Compress-Archive -Path "dist\\MotorLocal\\*" -DestinationPath "dist\\MotorLocal-Windows.zip" -Force
