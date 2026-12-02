@@ -1,25 +1,20 @@
 # Actualizador de MotorLocal (Windows)
 
-El workflow de GitHub Actions compila `updater/actualizador.py` como `MotorLocal-Actualizador.exe` y lo publica como activo independiente de la Release junto a `MotorLocal-Windows.zip`.
+El actualizador sigue el mismo flujo de seguridad que el actualizador de CambiadorChroma: descarga un único ZIP de distribución, verifica primero su SHA-256 completo, extrae a una carpeta temporal, valida rutas, tamaños y SHA-256 de cada archivo y solo entonces instala.
 
-## Primer uso
+## Uso
 
 1. Descarga `MotorLocal-Actualizador.exe` desde la Release más reciente.
-2. Ejecútalo y selecciona una sola vez el archivo `MotorLocal.exe` de tu instalación.
-3. Pulsa **Buscar y actualizar**. La ruta queda guardada en `%LOCALAPPDATA%\\MotorLocal\\Actualizador\\config.json`.
-4. En usos posteriores, abre el mismo actualizador y pulsa el botón. Si la carpeta requiere permisos, Windows solicitará autorización UAC.
+2. Selecciona la carpeta raíz que contiene MotorLocal y el Cambiador.
+3. Comprueba que se ha localizado `MotorLocal.exe` y pulsa **Buscar y actualizar**.
 
-## Seguridad y conservación
+## Protección de datos
 
-- Descarga el ZIP de la última GitHub Release del repositorio oficial.
-- Comprueba que el ZIP es válido y que contiene `MotorLocal.exe` antes de modificar la instalación.
-- Cierra MotorLocal, crea una copia de seguridad de los archivos actuales y después instala el paquete.
-- Conserva las carpetas y archivos de datos reconocidos (`Datos`, `BaseDatos`, `BibliotecaVisual`, `motor_central.db`, `pelo.db`, etc.).
-- Guarda la ruta elegida y la información de la última Release en el perfil local del usuario.
+- El manifiesto y el ZIP se publican juntos en la rama `distribution`.
+- El ZIP se verifica íntegramente antes de abrirse.
+- Cada archivo extraído se compara con su tamaño y SHA-256 del manifiesto.
+- Se rechazan rutas absolutas, traversal y rutas de datos protegidos.
+- Los archivos anteriores se respaldan antes de sustituirlos; si falla la instalación se restauran los sustituidos.
+- El Cambiador, fotografías, referencias y bases de datos de usuario quedan fuera del paquete.
 
-## Limitaciones de esta primera versión
-
-- El usuario inicia manualmente el actualizador; no hay actualización silenciosa en segundo plano.
-- No se ejecuta todavía una restauración automática de la copia de seguridad si Windows bloquea algún archivo durante la sustitución.
-- La conservación de datos dentro de la carpeta de instalación es una protección adicional; la ubicación recomendada para datos de usuario es fuera de la carpeta de programa.
-- Antes de distribuirlo como definitivo hay que validar en Windows una instalación real, una actualización y la conservación de una base de datos de prueba.
+GitHub Actions comprueba sintaxis, pruebas y compilación. Antes de dar la actualización por probada en un equipo real, hay que realizar allí una instalación/actualización y comprobar la conservación de datos.
