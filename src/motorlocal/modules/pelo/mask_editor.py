@@ -148,12 +148,16 @@ class HairMaskEditor(QDialog):
         self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
         screen = (parent.screen() if parent else None)
         available = screen.availableGeometry() if screen else None
-        width = min(1040, available.width()) if available else 1040
-        height = min(720, available.height()) if available else 720
+        # El editor debe abrir en una ventana compacta, no maximizada:
+        # así evitamos grandes zonas vacías y mantenemos los controles a la vista.
+        width = min(980, available.width()) if available else 980
+        height = min(650, available.height()) if available else 650
         self.resize(width, height)
-        self.setMinimumSize(min(360, width), min(280, height))
+        self.setMinimumSize(min(680, width), min(520, height))
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(6)
         help_label = QLabel(
             "Arrastra sobre la fotografía para dibujar un recuadro alrededor del pelo. "
             "Si necesitas más precisión, cambia a «Pincel» y marca solo el cabello."
@@ -163,8 +167,8 @@ class HairMaskEditor(QDialog):
         self.canvas = MaskCanvas(self.image_path)
         # Reservar una zona moderada para la fotografía: en pantallas bajas
         # los controles y los botones inferiores deben permanecer visibles.
-        canvas_max_height = max(180, min(460, int(height * 0.52)))
-        self.canvas.setMinimumHeight(160)
+        canvas_max_height = max(170, min(340, int(height * 0.48)))
+        self.canvas.setMinimumHeight(150)
         self.canvas.setMaximumHeight(canvas_max_height)
         layout.addWidget(self.canvas, 1)
 
@@ -211,8 +215,6 @@ class HairMaskEditor(QDialog):
         actions.addWidget(save)
         layout.addLayout(actions)
         center_dialog_on_parent(self, parent)
-        # El área de la fotografía y todos los controles quedan visibles al abrir.
-        self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def clear_selection(self):
         self.canvas._snapshot()
