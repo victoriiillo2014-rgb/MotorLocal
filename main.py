@@ -1,19 +1,13 @@
-name: MotorLocal - Compilar Windows y publicar Release
+name: MotorLocal - Compilar Windows (privado)
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Versión para la Release (sin v, por ejemplo 0.1.1)"
-        required: true
-        default: "0.1.1"
-        type: string
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -47,31 +41,10 @@ jobs:
         run: |
           Compress-Archive -Path "dist\MotorLocal\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
 
-      - name: Guardar ZIP como artefacto de Actions
+      - name: Guardar ZIP privado como artefacto de Actions
         uses: actions/upload-artifact@v4
         with:
           name: MotorLocal-Windows
           path: dist/MotorLocal-Windows.zip
           if-no-files-found: error
           retention-days: 14
-
-      - name: Determinar versión de la Release
-        id: release_version
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            $tag = "v${{ inputs.version }}"
-          } else {
-            $tag = "${{ github.ref_name }}"
-          }
-          "tag=$tag" >> $env:GITHUB_OUTPUT
-
-      - name: Publicar en GitHub Releases
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.release_version.outputs.tag }}
-          name: MotorLocal ${{ steps.release_version.outputs.tag }}
-          generate_release_notes: true
-          files: dist/MotorLocal-Windows.zip
