@@ -2,10 +2,8 @@ from pathlib import Path
 import shutil
 from PySide6.QtCore import Qt
 import json
-import json
-from motorlocal.core.hair_exam import LocalExamError
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
-from motorlocal.ui.window_utils import fit_and_center_window
+from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
@@ -122,8 +120,14 @@ class MainWindow(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
-        dialog.resize(520, 620)
-        form = QFormLayout(dialog)
+        dialog.resize(700, 720)
+        dialog_layout = QVBoxLayout(dialog)
+        scroll = QScrollArea(dialog)
+        scroll.setWidgetResizable(True)
+        form_widget = QWidget()
+        form = QFormLayout(form_widget)
+        scroll.setWidget(form_widget)
+        dialog_layout.addWidget(scroll, 1)
         fields = {}
         custom_fields = {}
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
@@ -182,7 +186,8 @@ class MainWindow(QMainWindow):
         )
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
-        form.addRow(buttons)
+        dialog_layout.addWidget(buttons)
+        center_dialog_on_parent(dialog, self)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             attrs = {}
