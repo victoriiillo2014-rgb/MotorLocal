@@ -129,6 +129,12 @@ class ExamResultDialog(QDialog):
         quick_actions.addStretch(1)
         layout.addLayout(quick_actions)
 
+        crop_caption = QLabel(
+            "Recorte de pelo analizado · esta es la referencia que se compara y se guarda para aprender"
+        )
+        crop_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        crop_caption.setWordWrap(True)
+        layout.addWidget(crop_caption)
         image_label = QLabel()
         image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         pixmap = QPixmap(image_path)
