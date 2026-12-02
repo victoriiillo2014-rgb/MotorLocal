@@ -32,6 +32,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pyinstaller pytest
+      - name: Generar número de versión y fecha de compilación
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path "src/motorlocal/__init__.py" -Pattern '__version__="([^"]+)"').Matches.Groups[1].Value
+          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          @"
+          VERSION = "$version"
+          BUILD_TIMESTAMP = "$buildTime"
+          BUILD_COMMIT = "${{ github.sha }}"
+          "@ | Set-Content "src/motorlocal/build_info.py" -Encoding utf8
       - name: Comprobar sintaxis
         run: python -m compileall -q src tests main.py updater
       - name: Ejecutar pruebas
