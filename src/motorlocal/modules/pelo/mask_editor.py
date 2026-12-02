@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QRect
 from PySide6.QtGui import QImage, QPainter, QPixmap, QColor, QPen
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QSlider,
-    QComboBox, QMessageBox, QWidget, QGridLayout
+    QComboBox, QMessageBox, QWidget, QGridLayout, QSizePolicy
 )
 from motorlocal.ui.window_utils import center_dialog_on_parent
 
@@ -146,45 +146,52 @@ class HairMaskEditor(QDialog):
         self.image_id = image_id
         self.saved_paths = None
         self.setWindowTitle("MotorLocal · Seleccionar zona del pelo")
+        # Mostrar también minimizar y maximizar/restaurar en la barra de título.
+        self.setWindowFlags(
+            self.windowFlags()
+            | Qt.WindowType.WindowMinimizeButtonHint
+            | Qt.WindowType.WindowMaximizeButtonHint
+        )
         screen = (parent.screen() if parent else None)
         available = screen.availableGeometry() if screen else None
+        # El editor debe abrir en una ventana compacta, no maximizada:
+        # así evitamos grandes zonas vacías y mantenemos los controles a la vista.
         width = min(1040, available.width()) if available else 1040
-        height = min(720, available.height()) if available else 720
+        height = min(700, available.height()) if available else 700
         self.resize(width, height)
-        self.setMinimumSize(min(360, width), min(280, height))
+        self.setMinimumSize(min(760, width), min(560, height))
 
+        # Distribución como en el selector de imágenes del Cambiador:
+        # herramientas arriba, acciones siempre abajo y fotografía en el área flexible.
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+
         help_label = QLabel(
             "Arrastra sobre la fotografía para dibujar un recuadro alrededor del pelo. "
-            "Si necesitas más precisión, cambia a «Pincel» y marca solo el cabello."
+            "Para más precisión, cambia a «Pincel» y marca solo el cabello."
         )
         help_label.setWordWrap(True)
         layout.addWidget(help_label)
-        self.canvas = MaskCanvas(self.image_path)
-        # Reservar una zona moderada para la fotografía: en pantallas bajas
-        # los controles y los botones inferiores deben permanecer visibles.
-        canvas_max_height = max(180, min(460, int(height * 0.52)))
-        self.canvas.setMinimumHeight(160)
-        self.canvas.setMaximumHeight(canvas_max_height)
-        layout.addWidget(self.canvas, 1)
 
         tools = QGridLayout()
         tools.setHorizontalSpacing(8)
         tools.setVerticalSpacing(6)
         self.tool = QComboBox()
-        self.tool.addItem("Seleccionar recuadro (recomendado)", "rectangle")
+        self.tool.addItem("Seleccionar recuadro", "rectangle")
         self.tool.addItem("Pincel · dibujar máscara", "brush")
         self.tool.currentIndexChanged.connect(
             lambda _index: self.canvas.set_tool(self.tool.currentData())
         )
-        tools.addWidget(QLabel("Selección"), 0, 0)
+        tools.addWidget(QLabel("Herramienta"), 0, 0)
         tools.addWidget(self.tool, 0, 1)
         self.mode = QComboBox()
         self.mode.addItems(["Pincel · añadir máscara", "Borrador · quitar máscara"])
         self.mode.currentIndexChanged.connect(
             lambda i: setattr(self.canvas, "erase", i == 1)
         )
-        tools.addWidget(self.mode, 0, 2)
+        tools.addWidget(QLabel("Modo"), 0, 2)
+        tools.addWidget(self.mode, 0, 3)
         tools.addWidget(QLabel("Tamaño del pincel"), 1, 0)
         self.size = QSlider(Qt.Orientation.Horizontal)
         self.size.setRange(3, 160)
@@ -192,27 +199,37 @@ class HairMaskEditor(QDialog):
         self.size.valueChanged.connect(lambda value: setattr(self.canvas, "brush", value))
         tools.addWidget(self.size, 1, 1, 1, 2)
         undo = QPushButton("Deshacer")
+        undo.setMinimumHeight(34)
         undo.clicked.connect(self.canvas.undo)
         tools.addWidget(undo, 1, 3)
         tools.setColumnStretch(1, 1)
         tools.setColumnStretch(2, 1)
         layout.addLayout(tools)
 
+        self.canvas = MaskCanvas(self.image_path)
+        self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.canvas.setMinimumSize(240, 180)
+        layout.addWidget(self.canvas, 1)
+
         actions = QHBoxLayout()
+        actions.setSpacing(8)
         clear = QPushButton("Quitar selección")
+        cancel = QPushButton("Cancelar")
+        save = QPushButton("Guardar recorte de pelo")
+        for button in (clear, cancel, save):
+            button.setMinimumHeight(38)
+        clear.setMinimumWidth(140)
+        cancel.setMinimumWidth(120)
+        save.setMinimumWidth(200)
         clear.clicked.connect(self.clear_selection)
+        cancel.clicked.connect(self.reject)
+        save.clicked.connect(self.save)
         actions.addWidget(clear)
         actions.addStretch(1)
-        cancel = QPushButton("Cancelar")
-        cancel.clicked.connect(self.reject)
-        save = QPushButton("Guardar recorte de pelo")
-        save.clicked.connect(self.save)
         actions.addWidget(cancel)
         actions.addWidget(save)
         layout.addLayout(actions)
         center_dialog_on_parent(self, parent)
-        # El área de la fotografía y todos los controles quedan visibles al abrir.
-        self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def clear_selection(self):
         self.canvas._snapshot()
