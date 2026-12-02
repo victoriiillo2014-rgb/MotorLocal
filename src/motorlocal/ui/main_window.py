@@ -339,14 +339,29 @@ class MainWindow(QMainWindow):
             )
 
     def run_local_exam(self):
-        image_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Examen local · Selecciona una fotografía",
-            "",
-            "Imágenes (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff)",
-        )
-        if not image_path:
+        # El examen trabaja sobre una fotografía que ya está en la biblioteca.
+        # No abre el selector/importador de archivos: primero se selecciona
+        # la imagen en la lista principal de MotorLocal.
+        item = self.list.currentItem()
+        if not item:
+            QMessageBox.information(
+                self,
+                "Selecciona una fotografía",
+                "Selecciona primero en la biblioteca la fotografía que quieres examinar.",
+            )
             return
+
+        image_id = item.data(Qt.ItemDataRole.UserRole)
+        row = self.central.execute(
+            "SELECT relative_path FROM images WHERE image_id=?", (image_id,)
+        ).fetchone()
+        if not row:
+            QMessageBox.critical(
+                self, "Imagen no encontrada",
+                "No se localizó el original en la biblioteca de MotorLocal.",
+            )
+            return
+        image_path = str(self.root / row["relative_path"])
 
         # El usuario delimita el cabello de la foto que quiere examinar.
         # No se analiza la imagen completa ni se usa el fondo como evidencia.
