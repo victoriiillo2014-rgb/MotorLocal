@@ -1,27 +1,65 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PIL import Image
 
-from motorlocal.core.hair_exam import LocalExamError, exam_from_references
+from motorlocal.core.hair_exam import (
+    LocalExamError,
+    _feature_vector,
+    _similarity,
+    exam_from_references,
+)
 
 
-def test_local_exam_returns_estimated_attributes_without_duplicate_status(tmp_path: Path):
+def _hair_crop(path: Path, color):
+    image = Image.new("RGBA", (100, 100), (0, 0, 0, 0))
+    # Un mechón compacto con fondo transparente: solo cuenta el pelo.
+    for x in range(25, 75):
+        for y in range(10, 90):
+            image.putpixel((x, y), (*color, 255))
+    image.save(path)
+
+
+def test_identical_masked_hair_crop_returns_classified_attributes(tmp_path: Path):
     reference = tmp_path / "reference.png"
     selected = tmp_path / "selected.png"
-    Image.new("RGB", (80, 80), (80, 30, 20)).save(reference)
-    Image.new("RGB", (80, 80), (80, 30, 20)).save(selected)
+    _hair_crop(reference, (80, 30, 20))
+    _hair_crop(selected, (80, 30, 20))
+
     result = exam_from_references(selected, [
         {"path": str(reference), "attributes": {"Color": "Castaño", "Textura": "Ondulado"}}
     ])
     assert "Castaño" in result
     assert "Ondulado" in result
-    assert "ya estaba guardada" not in result.lower()
-    assert "duplicada" not in result.lower()
+    assert "SIN COINCIDENCIA FIABLE" not in result
 
 
-def test_local_exam_requires_classified_references(tmp_path: Path):
+def test_pink_hair_does_not_get_misreported_as_brown(tmp_path: Path):
+    reference = tmp_path / "brown.png"
+    selected = tmp_path / "pink.png"
+    _hair_crop(reference, (80, 30, 20))
+    _hair_crop(selected, (235, 70, 160))
+
+    result = exam_from_references(selected, [
+        {"path": str(reference), "attributes": {"Color": "Castaño oscuro"}}
+    ])
+    assert "SIN COINCIDENCIA FIABLE" in result
+    assert "Castaño oscuro" not in result
+    assert "No identificado" in result
+    assert "No se han generado características por aproximación" in result
+
+
+def test_requires_classified_references(tmp_path: Path):
     selected = tmp_path / "selected.png"
-    Image.new("RGB", (20, 20), "black").save(selected)
+    _hair_crop(selected, (80, 30, 20))
     with pytest.raises(LocalExamError, match="no hay fichas"):
         exam_from_references(selected, [])
+
+
+def test_similarity_is_lower_for_distinct_hair_colors(tmp_path: Path):
+    brown = tmp_path / "brown.png"
+    pink = tmp_path / "pink.png"
+    _hair_crop(brown, (80, 30, 20))
+    _hair_crop(pink, (235, 70, 160))
+    assert _similarity(_feature_vector(brown), _feature_vector(pink)) < 0.82
