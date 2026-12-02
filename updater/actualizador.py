@@ -15,7 +15,7 @@ def updater_home():
 
 
 DEFAULT_STATE_DIR = updater_home() / "Datos" / "Actualizador"
-PRESERVE_ROOTS = {"datos", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
+PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
 SKIP_SEARCH = {".git", "cambiador", "datos", "bibliotecavisual", "copiasseguridad", "__pycache__"}
 
