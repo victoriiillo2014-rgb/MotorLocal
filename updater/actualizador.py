@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
-MANIFEST_URL = "__MANIFEST_URL__"
+MANIFEST_URL = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/prueba-actualizador/manifest.json"
 APP_NAME = "MotorLocal.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
 UPDATER_VERSION = "0.1.1"
@@ -523,19 +523,7 @@ if __name__ == "__main__":
             resume_root = sys.argv[resume_index + 1]
         except (ValueError, IndexError):
             raise SystemExit("Falta la carpeta raíz para continuar la actualización.")
-    if not resume_root:
-        try:
-            config = json.loads((DEFAULT_STATE_DIR / "config.json").read_text(encoding="utf-8"))
-            saved_root = config.get("root_folder")
-        except Exception:
-            saved_root = None
-        if saved_root and Path(saved_root).is_dir():
-            try:
-                if maybe_update_updater(saved_root):
-                    raise SystemExit(0)
-            except Exception as exc:
-                # Si no hay conexión o falla la descarga, el actualizador actual sigue disponible.
-                print("No se pudo comprobar la actualización del actualizador:", exc)
+    # Autoactualización desactivada durante las pruebas: el portable lo suministra manualmente el desarrollador.
     root = tk.Tk()
     Updater(root, resume_root=resume_root)
     root.mainloop()
