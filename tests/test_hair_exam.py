@@ -110,3 +110,24 @@ def test_close_conflicting_references_force_attribute_abstention(tmp_path: Path)
         {"path": str(second), "attributes": {"Color": "Rosa"}},
     ])
     assert "• Color: No identificado" in result
+
+
+@pytest.mark.parametrize(
+    ("color", "label"),
+    [
+        ((15, 15, 15), "Negro"),
+        ((128, 128, 128), "Gris"),
+        ((245, 245, 245), "Blanco"),
+    ],
+)
+def test_achromatic_hair_matches_same_achromatic_reference(tmp_path: Path, color, label):
+    reference = tmp_path / "reference.png"
+    selected = tmp_path / "selected.png"
+    _hair_crop(reference, color)
+    _hair_crop(selected, color)
+
+    result = exam_from_references(selected, [
+        {"path": str(reference), "attributes": {"Color": label}}
+    ])
+    assert f"• Color: {label}" in result
+    assert "NO SE PUEDE IDENTIFICAR CON SEGURIDAD" not in result
