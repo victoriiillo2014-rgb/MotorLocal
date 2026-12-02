@@ -94,7 +94,7 @@ def exam_from_references(
     top_k: int = 5,
     min_score: float = MIN_MATCH_SCORE,
 ) -> str:
-    """Compara recortes de cabello y se abstiene si no hay evidencia suficiente."""
+    """Compara recortes y se abstiene; nunca completa datos mezclando fichas."""
     if not references:
         raise LocalExamError(
             "Todavía no hay fichas de Pelo clasificadas para comparar. "
@@ -107,7 +107,7 @@ def exam_from_references(
     for reference in references:
         path = reference.get("path")
         attrs = reference.get("attributes", {})
-        if not path or not Path(path).is_file() or not isinstance(attrs, dict) or not attrs:
+        if not path or not Path(path).is_file() or not isinstance(attrs, dict):
             continue
         try:
             score = _similarity(selected, _feature_vector(path))
@@ -125,70 +125,61 @@ def exam_from_references(
         raise LocalExamError("No se encontraron referencias de Pelo válidas para comparar.")
 
     scored.sort(key=lambda item: item[0], reverse=True)
-    best_score = scored[0][0]
-    if best_score < min_score:
-        return (
-            "EXAMEN LOCAL · SIN COINCIDENCIA FIABLE\n\n"
-            "MotorLocal ha comparado el recorte de cabello con las referencias clasificadas, "
-            "pero ninguna ha alcanzado el nivel mínimo de similitud.\n\n"
-            "Color: No identificado.\n"
-            "Longitud: No identificada.\n"
-            "Partición: No identificada.\n"
-            "Textura: No identificada.\n\n"
-            "No se han generado características por aproximación."
-        )
-
-    # Solo se acepta un atributo respaldado por referencias que superan el
-    # umbral. Si las referencias cercanas discrepan, ese atributo se omite.
-    candidates = scored[:max(1, top_k)]
-    values_by_key: dict[str, list[tuple[float, str]]] = defaultdict(list)
-    for score, attrs in candidates:
-        if score < min_score:
-            continue
-        for key, value in attrs.items():
-            value = str(value).strip()
-            if value and value.casefold() not in {
-                "no especificado", "no especificada", "no identificado", "no identificada"
-            }:
-                values_by_key[str(key)].append((score, value))
-
-    accepted = []
-    for key in sorted(values_by_key):
-        ranked = sorted(values_by_key[key], key=lambda item: item[0], reverse=True)
-        highest_score, highest_value = ranked[0]
-        competing = next(
-            (score for score, value in ranked[1:] if value.casefold() != highest_value.casefold()),
-            None,
-        )
-        if competing is not None and highest_score - competing < MIN_ATTRIBUTE_MARGIN:
-            continue
-        accepted.append((key, highest_value))
-
-    if not accepted:
-        return (
-            "EXAMEN LOCAL · COINCIDENCIA INSUFICIENTE POR ATRIBUTO\n\n"
-            "Se ha encontrado cierta similitud visual, pero las referencias no permiten "
-            "determinar características concretas sin ambigüedad.\n\n"
-            "Color: No identificado.\n"
-            "Longitud: No identificada.\n"
-            "Partición: No identificada.\n"
-            "Textura: No identificada.\n\n"
-            "No se han completado datos por aproximación."
-        )
-
-    lines = [
-        "EXAMEN LOCAL · CARACTERÍSTICAS RESPALDADAS POR REFERENCIAS",
-        "",
-        "Se han encontrado referencias con similitud suficiente en los recortes de cabello.",
-        "",
+    best_score, best_attrs = scored[0]
+    fields = [
+        "Color", "Longitud", "Textura", "Flequillo", "Peinado", "Corte",
+        "Recogido", "Coleta", "Trenza", "Moño", "Capas y degradados",
+        "Partición", "Peluca o extensión", "Accesorios", "Volumen", "Acabado",
     ]
-    lines.extend(f"• {key}: {value}" for key, value in accepted)
+    unknown = "No identificado"
+
+    if best_score < min_score:
+        lines = [
+            "EXAMEN LOCAL · NO SE PUEDE IDENTIFICAR CON SEGURIDAD",
+            "",
+            "No encuentro una referencia de cabello suficientemente parecida. "
+            "No voy a adivinar sus características.",
+        ]
+        lines.extend(f"• {field}: {unknown}" for field in fields)
+        return "\\n".join(lines)
+
+    # La ficha más cercana es la única fuente de valores. Las demás solo sirven
+    # para detectar contradicciones entre referencias casi igual de próximas;
+    # nunca se usan para rellenar campos que falten en la ficha principal.
+    close_references = [
+        attrs for score, attrs in scored[1:max(2, top_k)]
+        if best_score - score < MIN_ATTRIBUTE_MARGIN
+    ]
+    lines = [
+        "EXAMEN LOCAL · RESULTADO CONSERVADOR",
+        "",
+        "He encontrado una referencia parecida. Solo indico los datos que esa ficha "
+        "respalda y que no contradicen otra referencia prácticamente igual de cercana.",
+    ]
+    for field in fields:
+        value = best_attrs.get(field)
+        if value is not None:
+            value = str(value).strip()
+        if not value or value.casefold() in {
+            "no especificado", "no especificada", "no identificado", "no identificada"
+        }:
+            value = unknown
+        else:
+            conflict = any(
+                str(other.get(field, "")).strip()
+                and str(other.get(field, "")).strip().casefold() != value.casefold()
+                for other in close_references
+            )
+            if conflict:
+                value = unknown
+        lines.append(f"• {field}: {value}")
+
     lines.extend([
         "",
-        "Los atributos dudosos o sin evidencia suficiente se han omitido. "
-        "El examen no es una identificación exacta.",
+        "Los campos no identificados se dejan sin completar deliberadamente. "
+        "No se han combinado características de fichas distintas.",
     ])
-    return "\n".join(lines)
+    return "\\n".join(lines)
 
 
 def run_local_hair_exam(selected_image: str | Path, references: list[dict]) -> str:
