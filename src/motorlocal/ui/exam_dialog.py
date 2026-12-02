@@ -8,7 +8,7 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QHeaderView,
     QHBoxLayout, QLabel, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget, QApplication,
+    QTableWidgetItem, QVBoxLayout, QWidget, QApplication, QScrollArea,
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
@@ -89,12 +89,13 @@ class ExamResultDialog(QDialog):
     ):
         super().__init__(parent)
         self.setWindowTitle("MotorLocal · Resultado y aprendizaje del examen")
-        screen = QApplication.primaryScreen()
+        screen = (parent.screen() if parent else None) or QApplication.primaryScreen()
         available = screen.availableGeometry() if screen else None
-        width = min(1180, available.width() - 40) if available else 1100
-        height = min(760, available.height() - 40) if available else 700
-        self.resize(max(820, width), max(520, height))
-        self.setMinimumSize(760, 500)
+        width = min(1180, available.width() - 24) if available else 1100
+        height = min(760, available.height() - 24) if available else 700
+        width, height = max(460, width), max(340, height)
+        self.resize(width, height)
+        self.setMinimumSize(min(500, width), min(360, height))
         self.exam_id = exam_id
         self.crop_path = crop_path
         self.feedback_entries = []
@@ -138,16 +139,16 @@ class ExamResultDialog(QDialog):
         self.table.verticalHeader().setVisible(False)
         self.table.setWordWrap(True)
         self.table.setAlternatingRowColors(True)
-        self.table.setMinimumHeight(340)
-        self.table.setMinimumWidth(900)
+        self.table.setMinimumHeight(180)
+        self.table.setMinimumWidth(0)
         self.table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.table.setSizeAdjustPolicy(QTableWidget.SizeAdjustPolicy.AdjustToContents)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        header.setSectionResizeMode(4, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        for column, width_hint in enumerate((125, 180, 145, 210, 250)):
+            self.table.setColumnWidth(column, width_hint)
+        self.table.setMinimumWidth(910)
 
         self.status_boxes = {}
         self.correction_boxes = {}
@@ -229,7 +230,14 @@ class ExamResultDialog(QDialog):
 
             correction.currentIndexChanged.connect(correction_selected)
 
-        layout.addWidget(self.table, 1)
+        # La tabla conserva columnas legibles y activa su propia barra horizontal
+        # en pantallas estrechas; la ventana completa sigue pudiendo reducirse.
+        table_scroll = QScrollArea(self)
+        table_scroll.setWidgetResizable(True)
+        table_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        table_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        table_scroll.setWidget(self.table)
+        layout.addWidget(table_scroll, 1)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
