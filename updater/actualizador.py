@@ -59,7 +59,7 @@ def find_motor_executable(root):
             continue
         dirs[:] = [
             name for name in dirs
-            if name.casefold() not in SKIP_SEARCH and depth < 4
+            if not any(blocked in name.casefold() for blocked in SKIP_SEARCH) and depth < 4
         ]
         if depth <= 4 and any(name.casefold() == APP_NAME.casefold() for name in files):
             for name in files:
