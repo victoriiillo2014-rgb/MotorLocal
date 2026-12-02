@@ -63,3 +63,50 @@ def test_similarity_is_lower_for_distinct_hair_colors(tmp_path: Path):
     _hair_crop(brown, (80, 30, 20))
     _hair_crop(pink, (235, 70, 160))
     assert _similarity(_feature_vector(brown), _feature_vector(pink)) < 0.82
+
+
+
+def test_unknown_attributes_are_reported_instead_of_guessed(tmp_path: Path):
+    reference = tmp_path / "reference.png"
+    selected = tmp_path / "selected.png"
+    _hair_crop(reference, (80, 30, 20))
+    _hair_crop(selected, (80, 30, 20))
+
+    result = exam_from_references(selected, [
+        {"path": str(reference), "attributes": {"Color": "Castaño"}}
+    ])
+    assert "• Color: Castaño" in result
+    assert "• Textura: No identificado" in result
+    assert "• Longitud: No identificado" in result
+
+
+def test_attributes_are_not_merged_from_different_reference_cards(tmp_path: Path):
+    first = tmp_path / "first.png"
+    second = tmp_path / "second.png"
+    selected = tmp_path / "selected.png"
+    _hair_crop(first, (80, 30, 20))
+    _hair_crop(second, (80, 30, 20))
+    _hair_crop(selected, (80, 30, 20))
+
+    result = exam_from_references(selected, [
+        {"path": str(first), "attributes": {"Color": "Castaño"}},
+        {"path": str(second), "attributes": {"Textura": "Ondulado"}},
+    ])
+    assert "• Color: Castaño" in result
+    assert "• Textura: No identificado" in result
+    assert "No se han combinado características de fichas distintas" in result
+
+
+def test_close_conflicting_references_force_attribute_abstention(tmp_path: Path):
+    first = tmp_path / "first.png"
+    second = tmp_path / "second.png"
+    selected = tmp_path / "selected.png"
+    _hair_crop(first, (80, 30, 20))
+    _hair_crop(second, (80, 30, 20))
+    _hair_crop(selected, (80, 30, 20))
+
+    result = exam_from_references(selected, [
+        {"path": str(first), "attributes": {"Color": "Castaño"}},
+        {"path": str(second), "attributes": {"Color": "Rosa"}},
+    ])
+    assert "• Color: No identificado" in result
