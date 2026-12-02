@@ -139,6 +139,7 @@ def exam_from_references(
             "",
             "No encuentro una referencia de cabello suficientemente parecida. "
             "No voy a adivinar sus características.",
+            "No se han generado características por aproximación.",
         ]
         lines.extend(f"• {field}: {unknown}" for field in fields)
         return "\n".join(lines)
