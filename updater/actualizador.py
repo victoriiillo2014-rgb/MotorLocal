@@ -84,6 +84,37 @@ def preserve_latest_zip(zip_path, state_dir, manifest):
     return destination
 
 
+def prepare_rolling_backup(state_dir):
+    """Create a fresh transaction backup without touching the last successful backup."""
+    work = Path(state_dir) / "respaldo-en-curso"
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True, exist_ok=True)
+    return work
+
+
+def publish_rolling_backup(work, state_dir):
+    """Promote the completed transaction backup, retaining only the previous successful copy."""
+    work = Path(work)
+    current = Path(state_dir) / "respaldo-anterior"
+    previous = Path(state_dir) / "respaldo-anterior-temporal"
+    if previous.exists():
+        shutil.rmtree(previous)
+    moved_current = False
+    if current.exists():
+        os.replace(current, previous)
+        moved_current = True
+    try:
+        os.replace(work, current)
+    except Exception:
+        if moved_current and previous.exists() and not current.exists():
+            os.replace(previous, current)
+        raise
+    if previous.exists():
+        shutil.rmtree(previous)
+    return current
+
+
 def download_verified(url, destination, expected_sha, expected_size, name):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -299,7 +330,8 @@ class Updater:
         state_dir = target / "Datos" / "Actualizador"
         installed_manifest = state_dir / "install-manifest.json"
         stage_root = Path(tempfile.mkdtemp(prefix="motorlocal-update-"))
-        backup = state_dir / ("respaldo-" + time.strftime("%Y%m%d-%H%M%S"))
+        backup = state_dir / "respaldo-anterior"
+        backup_work = None
         applied, removed = [], []
         old_manifest_exists = installed_manifest.is_file()
         try:
@@ -341,15 +373,16 @@ class Updater:
                 self.ui(100, "MotorLocal ya está actualizado.")
                 self.root.after(0, lambda: messagebox.showinfo("MotorLocal actualizado", f"No hay archivos nuevos ni modificados.\n\nÚltimo ZIP verificado guardado en:\n{zip_backup}"))
                 return
-            state_dir.mkdir(parents=True, exist_ok=True); backup.mkdir(parents=True, exist_ok=True)
+            state_dir.mkdir(parents=True, exist_ok=True)
+            backup_work = prepare_rolling_backup(state_dir)
             for name in changed:
                 rel = files[name][0]; local = target / rel
                 if local.is_file():
-                    saved = backup / rel; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
+                    saved = backup_work / rel; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
             for name, local in removed:
-                saved = backup / "eliminados" / name; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
+                saved = backup_work / "eliminados" / name; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
             if old_manifest_exists:
-                shutil.copy2(installed_manifest, backup / "install-manifest.json")
+                shutil.copy2(installed_manifest, backup_work / "install-manifest.json")
             self.ui(65, "Todos los archivos están verificados. Cerrando MotorLocal…")
             try:
                 subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"], capture_output=True, timeout=20)
@@ -368,21 +401,23 @@ class Updater:
             temp_manifest = state_dir / "install-manifest.tmp"
             temp_manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
             os.replace(temp_manifest, installed_manifest)
+            backup = publish_rolling_backup(backup_work, state_dir)
+            backup_work = None
             self.ui(100, "Actualización completada correctamente.")
             msg = f"Archivos instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nZIP completo guardado:\n{zip_backup}\n\nCopia de seguridad de archivos sustituidos:\n{backup}\n\nTus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
             self.root.after(0, lambda: messagebox.showinfo("Actualización terminada", msg))
         except Exception as exc:
             for local in reversed(applied):
-                saved = backup / local.relative_to(target)
+                saved = backup_work / local.relative_to(target) if backup_work else backup / local.relative_to(target)
                 if saved.is_file():
                     local.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(saved, local)
                 else:
                     local.unlink(missing_ok=True)
             for name, local in removed:
-                saved = backup / "eliminados" / name
+                saved = backup_work / "eliminados" / name if backup_work else backup / "eliminados" / name
                 if saved.is_file():
                     local.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(saved, local)
-            saved_manifest = backup / "install-manifest.json"
+            saved_manifest = backup_work / "install-manifest.json" if backup_work else backup / "install-manifest.json"
             if saved_manifest.is_file():
                 shutil.copy2(saved_manifest, installed_manifest)
             elif not old_manifest_exists:
@@ -390,6 +425,8 @@ class Updater:
             self.ui(0, "La actualización se ha cancelado. Se ha restaurado lo que pudo modificarse.")
             self.root.after(0, lambda error=str(exc): messagebox.showerror("No se pudo actualizar", error + "\n\nNo se instalarán archivos sin verificar."))
         finally:
+            if backup_work and backup_work.exists():
+                shutil.rmtree(backup_work, ignore_errors=True)
             shutil.rmtree(stage_root, ignore_errors=True)
             self.root.after(0, lambda: self.button.configure(state="normal"))
 
