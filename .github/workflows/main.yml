@@ -45,7 +45,20 @@ jobs:
         run: python -m pytest -q
       - name: Crear aplicación Windows
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --paths src --collect-all motorlocal main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --paths src --collect-all motorlocal --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
+      - name: Verificar catálogos incluidos en el ejecutable
+        shell: pwsh
+        run: |
+          $catalog = "dist\\MotorLocal\\_internal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+          if (!(Test-Path $catalog)) {
+            $catalog = "dist\\MotorLocal\\motorlocal\\modules\\pelo\\catalogs\\colores.json"
+          }
+          if (!(Test-Path $catalog)) {
+            Write-Error "Falta colores.json dentro del paquete compilado. No se publicará esta versión."
+            Get-ChildItem "dist\\MotorLocal" -Recurse -Filter "*.json" | Select-Object -ExpandProperty FullName
+            exit 1
+          }
+          Write-Host "Catálogo verificado: $catalog"
       - name: Empaquetar ZIP
         shell: pwsh
         run: |
