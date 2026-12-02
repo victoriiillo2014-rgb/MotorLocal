@@ -120,14 +120,22 @@ class MainWindow(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle("Características de Pelo")
-        dialog.resize(700, 720)
+
+        # El formulario se distribuye en columnas para que todos los desplegables
+        # queden visibles al abrirlo, sin obligar a desplazarse verticalmente.
+        screen = self.screen()
+        available = screen.availableGeometry() if screen else self.geometry()
+        dialog_width = min(1220, max(680, available.width() - 48))
+        dialog_height = min(760, max(520, available.height() - 64))
+        dialog.resize(dialog_width, dialog_height)
+        dialog.setMinimumWidth(min(680, max(420, available.width() - 32)))
+
         dialog_layout = QVBoxLayout(dialog)
-        scroll = QScrollArea(dialog)
-        scroll.setWidgetResizable(True)
         form_widget = QWidget()
-        form = QFormLayout(form_widget)
-        scroll.setWidget(form_widget)
-        dialog_layout.addWidget(scroll, 1)
+        form = QGridLayout(form_widget)
+        form.setContentsMargins(10, 10, 10, 10)
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(12)
         fields = {}
         custom_fields = {}
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
@@ -147,6 +155,21 @@ class MainWindow(QMainWindow):
             ("Peluca o extensión", "pelucas_y_extensiones.json"),
             ("Accesorios", "accesorios.json"),
         ]
+
+        def add_field_card(field_name, combo, custom=None):
+            card = QWidget()
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(2, 2, 2, 2)
+            card_layout.setSpacing(4)
+            label = QLabel(field_name)
+            label.setWordWrap(True)
+            card_layout.addWidget(label)
+            combo.setMinimumWidth(0)
+            card_layout.addWidget(combo)
+            if custom is not None:
+                card_layout.addWidget(custom)
+            return card
+
         try:
             for field_name, filename in field_catalogs:
                 catalog = load_catalog(catalog_dir / filename)
@@ -154,7 +177,7 @@ class MainWindow(QMainWindow):
                 combo.addItem("No especificado")
                 combo.addItems([item["label"] for item in catalog["items"]])
                 custom = QLineEdit()
-                custom.setPlaceholderText("Escribe el valor personalizado")
+                custom.setPlaceholderText("Valor personalizado")
                 custom.setVisible(False)
                 combo.currentTextChanged.connect(
                     lambda text, edit=custom: edit.setVisible(
@@ -163,8 +186,9 @@ class MainWindow(QMainWindow):
                 )
                 fields[field_name] = combo
                 custom_fields[field_name] = custom
-                form.addRow(field_name, combo)
-                form.addRow("", custom)
+                card = add_field_card(field_name, combo, custom)
+                index = len(fields) - 1
+                form.addWidget(card, index // 4, index % 4)
         except CatalogError as exc:
             QMessageBox.critical(self, "Error de catálogo", str(exc))
             return
@@ -177,10 +201,38 @@ class MainWindow(QMainWindow):
             combo = QComboBox()
             combo.addItems(values)
             fields[field_name] = combo
-            form.addRow(field_name, combo)
+            index = len(fields) - 1
+            form.addWidget(add_field_card(field_name, combo), index // 4, index % 4)
 
+        # Cuatro columnas en pantallas normales; se reduce a tres o dos
+        # únicamente cuando la resolución disponible no permite mantenerlas.
+        columns = 4 if dialog_width >= 1040 else (3 if dialog_width >= 800 else 2)
+        for column in range(4):
+            form.setColumnStretch(column, 1)
+        for index in range(form.count()):
+            item = form.itemAt(index)
+            if item and item.widget():
+                row, column, row_span, column_span = form.getItemPosition(index)
+                form.removeWidget(item.widget())
+                form.addWidget(item.widget(), row, column, 1, 1)
+        # Reorganiza los 16 controles de forma compacta según el ancho real.
+        cards = []
+        while form.count():
+            item = form.takeAt(0)
+            if item.widget():
+                cards.append(item.widget())
+        for index, card in enumerate(cards):
+            form.addWidget(card, index // columns, index % columns)
+        for column in range(columns):
+            form.setColumnStretch(column, 1)
+
+        dialog_layout.addWidget(form_widget, 1)
         notes = QLineEdit()
-        form.addRow("Notas", notes)
+        notes.setPlaceholderText("Notas adicionales (opcional)")
+        notes_row = QHBoxLayout()
+        notes_row.addWidget(QLabel("Notas"))
+        notes_row.addWidget(notes, 1)
+        dialog_layout.addLayout(notes_row)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
