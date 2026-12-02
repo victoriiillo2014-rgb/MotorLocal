@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 APP_NAME = "MotorLocal.exe"
+UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
@@ -45,14 +46,6 @@ def validate_manifest(manifest):
         raise RuntimeError("SHA-256 del paquete ZIP no válido.")
     if not isinstance(size, int) or size <= 0:
         raise RuntimeError("Tamaño del paquete ZIP no válido.")
-    updater = manifest.get("updater")
-    if not isinstance(updater, dict) or not isinstance(updater.get("url"), str) or not updater["url"].startswith("https://"):
-        raise RuntimeError("El manifiesto no contiene una URL HTTPS válida para el actualizador.")
-    updater_sha, updater_size, updater_commit = updater.get("sha256"), updater.get("size"), updater.get("commit")
-    if not isinstance(updater_sha, str) or len(updater_sha) != 64 or any(c not in "0123456789abcdef" for c in updater_sha.lower()):
-        raise RuntimeError("SHA-256 del actualizador no válido.")
-    if not isinstance(updater_size, int) or updater_size <= 0 or not isinstance(updater_commit, str) or not updater_commit:
-        raise RuntimeError("Metadatos del actualizador no válidos.")
     files = {}
     for item in manifest["files"]:
         rel = safe_path(item.get("path"))
@@ -265,28 +258,40 @@ class Updater:
         self.button.configure(state="disabled")
         threading.Thread(target=self.update, daemon=True).start()
 
-    def ensure_latest_updater(self, manifest, target, stage_root):
-        """Download and hand off to the updater published with this release."""
-        if not getattr(sys, "frozen", False):
-            return False
-        info = manifest["updater"]
-        if info["commit"] == UPDATER_BUILD:
-            return False
-        updater_dir = Path(target) / "Actualizador"
-        updater_dir.mkdir(parents=True, exist_ok=True)
-        new_exe = updater_dir / f"MotorLocal-Actualizador-{info['commit'][:12]}.exe"
-        if not new_exe.is_file() or new_exe.stat().st_size != info["size"] or digest(new_exe) != info["sha256"].lower():
-            self.ui(8, "Descargando la nueva versión del actualizador…")
-            download_verified(info["url"], new_exe, info["sha256"].lower(), info["size"], "nuevo actualizador")
-        self.ui(12, "Actualizador renovado. Abriendo la nueva versión…")
-        subprocess.Popen(
-            [str(new_exe), "--resume-update", "--root", str(self.root_folder.get())],
-            cwd=str(updater_dir), close_fds=True,
-        )
-        # Dejar que el hilo actual termine y libere la ventana antes de cerrarla.
-        self.root.after(500, self.root.destroy)
-        return True
+    def ask_updater_replacement(self):
+        event = threading.Event()
+        answer = {'yes': False}
+        def ask():
+            answer['yes'] = messagebox.askyesno(
+                'Actualización del actualizador disponible',
+                'El ZIP contiene una versión nueva del actualizador. ¿Quieres sustituir la versión actual? Se cerrará y se abrirá la nueva para terminar la actualización de MotorLocal.'
+            )
+            event.set()
+        self.root.after(0, ask)
+        event.wait()
+        return answer['yes']
 
+    def handoff_updater_replacement(self, staged_exe, root_folder):
+        current = Path(sys.executable).resolve()
+        replacement = current.with_name(current.stem + '.nuevo.exe')
+        shutil.copy2(staged_exe, replacement)
+        helper = current.with_name(current.stem + '-sustituir.cmd')
+        script = '@echo off\r\nsetlocal\r\n'
+        script += 'set "TARGET=' + str(current) + '"\r\n'
+        script += 'set "SOURCE=' + str(replacement) + '"\r\n'
+        script += 'set "PID=' + str(os.getpid()) + '"\r\n'
+        script += ':waitloop\r\ntasklist /FI "PID eq %PID%" | findstr %PID% >NUL\r\n'
+        script += 'if not errorlevel 1 (timeout /t 1 /nobreak >NUL & goto waitloop)\r\n'
+        script += 'copy /Y "%SOURCE%" "%TARGET%.replacement" >NUL\r\n'
+        script += 'if errorlevel 1 goto failed\r\nmove /Y "%TARGET%.replacement" "%TARGET%" >NUL\r\n'
+        script += 'start "" "%TARGET%" --resume-update --root "' + str(root_folder) + '"\r\ndel "%~f0"\r\nexit /b 0\r\n'
+        script += ':failed\r
+echo No se pudo sustituir el actualizador.\r
+pause\r
+'
+        helper.write_text(script, encoding='utf-8')
+        subprocess.Popen(['cmd.exe', '/c', 'start', '', str(helper)], cwd=str(current.parent), close_fds=True)
+        self.root.after(300, self.root.destroy)
     def ui(self, percent, status):
         def apply():
             self.progress.set(max(0, min(100, percent))); self.percent.set(f"{int(percent)} %"); self.status.set(status)
@@ -306,14 +311,22 @@ class Updater:
             with urllib.request.urlopen(req, timeout=40) as response:
                 manifest = json.loads(response.read().decode("utf-8-sig"))
             package, files = validate_manifest(manifest)
-            if self.ensure_latest_updater(manifest, target, stage_root):
-                return
             zip_path = stage_root / "MotorLocal-Windows.zip"
             self.ui(10, "Descargando paquete ZIP completo…")
             download_verified(package["url"], zip_path, package["sha256"].lower(), package["size"], "paquete ZIP")
             stage = stage_root / "contenido"; stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
+            # The updater is distributed only inside the verified application ZIP.
+            updater_item = files.get(UPDATER_REL)
+            if getattr(sys, 'frozen', False) and updater_item:
+                staged_updater = stage / updater_item[0]
+                current_updater = Path(sys.executable).resolve()
+                if staged_updater.is_file() and digest(staged_updater) != digest(current_updater):
+                    self.ui(35, 'Hay una nueva versión del actualizador. Esperando confirmación…')
+                    if self.ask_updater_replacement():
+                        self.handoff_updater_replacement(staged_updater, self.root_folder.get())
+                        return
             state_dir.mkdir(parents=True, exist_ok=True)
             zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
