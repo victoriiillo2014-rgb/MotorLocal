@@ -96,7 +96,7 @@ class Updater:
             try:
                 for i, (name, rel, sha) in enumerate(changed, 1):
                     self.status_text(f"Descargando cambios: {i}/{len(changed)}")
-                    url = f"https://raw.githubusercontent.com/{REPO}/{manifest['commit']}/{rel.as_posix()}"
+                    url = f"https://raw.githubusercontent.com/{REPO}/distribution/{rel.as_posix()}"
                     req = urllib.request.Request(url, headers={"User-Agent": "MotorLocal-Updater"})
                     tmp = stage / rel; tmp.parent.mkdir(parents=True, exist_ok=True)
                     with urllib.request.urlopen(req, timeout=90) as r, tmp.open("wb") as out: shutil.copyfileobj(r, out)
