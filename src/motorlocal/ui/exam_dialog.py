@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -9,6 +11,12 @@ from PySide6.QtWidgets import (
 )
 
 from motorlocal.ui.window_utils import center_dialog_on_parent
+
+
+def split_predicted_values(value: str) -> list[str]:
+    """Separa valores múltiples solo ante delimitadores habituales explícitos."""
+    parts = re.split(r"\\s*;\\s*|\\s+\\+\\s+|,\\s*|\\s+y\\s+", value, flags=re.IGNORECASE)
+    return [part.strip() for part in parts if part.strip()]
 
 
 FIELDS = [
@@ -102,7 +110,7 @@ class ExamResultDialog(QDialog):
             cell = QWidget()
             cell_layout = QVBoxLayout(cell)
             cell_layout.setContentsMargins(4, 2, 4, 2)
-            tokens = [part.strip() for part in predicted.split(";") if part.strip()]
+            tokens = split_predicted_values(predicted)
             checks = []
             if tokens and predicted.casefold() not in {
                 "no identificado", "no especificado", "no especificada"
