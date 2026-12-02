@@ -28,10 +28,21 @@ def digest(path):
 
 
 def safe_path(value):
-    p = PurePosixPath(value)
-    if p.is_absolute() or not p.parts or any(x in ("", ".", "..") for x in p.parts):
+    # Los manifiestos antiguos de Windows pueden traer separadores '\\'.
+    # Normalizamos antes de validar para evitar rutas incorrectas o traversal.
+    if not isinstance(value, str) or not value or "\\x00" in value:
+        raise RuntimeError("Ruta no válida en el manifiesto: " + str(value))
+    normalized = value.replace("\\\\", "/")
+    p = PurePosixPath(normalized)
+    if (
+        p.is_absolute()
+        or not p.parts
+        or any(x in ("", ".", "..") for x in p.parts)
+        or ":" in p.parts[0]
+    ):
         raise RuntimeError("Ruta no válida en el manifiesto: " + value)
-    if any(x in PRESERVE for x in p.parts):
+    protected = {item.casefold() for item in PRESERVE}
+    if any(part.casefold() in protected for part in p.parts):
         raise RuntimeError("El manifiesto intenta modificar datos protegidos: " + value)
     return Path(*p.parts)
 
