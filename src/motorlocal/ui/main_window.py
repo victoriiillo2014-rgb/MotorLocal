@@ -94,25 +94,25 @@ class MainWindow(QMainWindow):
             image_id = row["image_id"]
             reference_count, feedback_count = classified.get(image_id, (0, 0))
             if reference_count:
-                mark = "✓ Clasificada"
+                mark = "✓ Verificada"
                 if feedback_count:
-                    mark += " · 🧠 Aprendizaje confirmado"
+                    mark += " · 🧠 Corregida / aprendizaje confirmado"
             else:
-                mark = "○ Pendiente de clasificar"
+                mark = "○ Pendiente de revisar"
             item = QListWidgetItem(
                 f"{mark}  |  {row['original_name']} ({row['width']}×{row['height']})"
             )
             item.setData(Qt.ItemDataRole.UserRole, image_id)
             item.setToolTip(
-                "Tiene una o más fichas de Pelo clasificadas."
+                "Fotografía revisada y guardada como referencia de Pelo."
                 if reference_count else
-                "Está importada, pero todavía no tiene una ficha de Pelo."
+                "Está importada, pero todavía no ha sido revisada y clasificada."
             )
             self.list.addItem(item)
         self.status.setText(
-            f"{self.list.count()} imágenes · ✓ Clasificadas: "
+            f"{self.list.count()} imágenes · ✓ Verificadas: "
             f"{sum(1 for count, _ in classified.values() if count)} · "
-            f"Pendientes: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
+            f"Pendientes de revisar: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
         )
 
     def import_images(self):
@@ -431,6 +431,7 @@ class MainWindow(QMainWindow):
                     message = f"Se han guardado {saved} correcciones confirmadas."
                     if learning_id:
                         message += "\nEl recorte corregido también se ha añadido como ejemplo para futuros exámenes."
+                    self.load()
                     QMessageBox.information(self, "Aprendizaje guardado", message)
                 except Exception as exc:
                     QMessageBox.critical(
