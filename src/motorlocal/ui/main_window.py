@@ -1,3 +1,4 @@
+from uuid import uuid4
 from pathlib import Path
 import shutil
 from PySide6.QtCore import Qt
@@ -261,32 +262,38 @@ class MainWindow(QMainWindow):
         if not image_path:
             return
 
+        # El usuario delimita el cabello de la foto que quiere examinar.
+        # No se analiza la imagen completa ni se usa el fondo como evidencia.
+        exam_id = "exam_" + uuid4().hex[:12]
+        editor = HairMaskEditor(Path(image_path), self.root, exam_id, self)
+        if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
+            return
+        analysis_path = self.root / editor.saved_paths["crop"]
+
         try:
-            # La base solo aporta referencias ya clasificadas. No se consulta el hash,
-            # nombre ni identidad de la foto seleccionada para averiguar si existe.
             hair_db = self.dbs.module("pelo")
             if self.hair is None:
                 self.hair = HairService(hair_db)
+            # Solo se comparan recortes de cabello guardados. Las fichas antiguas
+            # sin crop_path no se consideran evidencia válida.
             hair_rows = hair_db.execute(
-                "SELECT image_id, attributes_json FROM hair_references"
+                "SELECT attributes_json, crop_path FROM hair_references "
+                "WHERE crop_path IS NOT NULL AND crop_path != ''"
             ).fetchall()
-            image_rows = self.central.execute(
-                "SELECT image_id, relative_path FROM images"
-            ).fetchall()
-            paths = {row["image_id"]: row["relative_path"] for row in image_rows}
             references = []
             for row in hair_rows:
-                relative_path = paths.get(row["image_id"])
-                if not relative_path:
-                    continue
+                crop_path = Path(row["crop_path"])
+                if not crop_path.is_absolute():
+                    crop_path = self.root / crop_path
                 try:
                     attributes = json.loads(row["attributes_json"])
                 except (TypeError, json.JSONDecodeError):
                     continue
-                references.append({
-                    "path": str(self.root / relative_path),
-                    "attributes": attributes,
-                })
+                if crop_path.is_file() and isinstance(attributes, dict):
+                    references.append({
+                        "path": str(crop_path),
+                        "attributes": attributes,
+                    })
         except Exception as exc:
             QMessageBox.critical(self, "No se pudo preparar el examen", str(exc))
             return
@@ -294,14 +301,17 @@ class MainWindow(QMainWindow):
         if not references:
             QMessageBox.information(
                 self,
-                "Faltan referencias clasificadas",
-                "Para realizar el examen local, primero importa y clasifica algunas fotografías de Pelo.",
+                "Faltan recortes de referencia",
+                "No hay referencias de Pelo con máscara y recorte guardados. "
+                "Vuelve a clasificar algunas fotografías antes de realizar el examen.",
             )
             return
 
         self.exam_button.setEnabled(False)
-        self.status.setText("Examen local: comparando referencias…")
-        self.exam_worker = ExamWorker(image_path, references, self)
+        self.status.setText("Examen local: comparando recortes de cabello…")
+        self.exam_worker = ExamWorker(
+            str(analysis_path), references, self, display_path=image_path
+        )
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
@@ -309,7 +319,7 @@ class MainWindow(QMainWindow):
 
     def show_vision_exam_result(self, result):
         if self.exam_worker is not None:
-            dialog = ExamResultDialog(self.exam_worker.image_path, result, self)
+            dialog = ExamResultDialog(self.exam_worker.display_path, result, self)
             dialog.exec()
 
     def show_vision_exam_error(self, message):
