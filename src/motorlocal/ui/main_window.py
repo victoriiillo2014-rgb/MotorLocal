@@ -389,7 +389,7 @@ class MainWindow(QMainWindow):
                         )
                     message = f"Se han guardado {saved} correcciones confirmadas."
                     if learning_id:
-                        message += "\\nEl recorte corregido también se ha añadido como ejemplo para futuros exámenes."
+                        message += "\nEl recorte corregido también se ha añadido como ejemplo para futuros exámenes."
                     QMessageBox.information(self, "Aprendizaje guardado", message)
                 except Exception as exc:
                     QMessageBox.critical(
