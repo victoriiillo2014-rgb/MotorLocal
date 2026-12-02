@@ -8,7 +8,6 @@ from tkinter import filedialog, messagebox, ttk
 REPO = "victoriiillo2014-rgb/MotorLocal"
 MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 APP_NAME = "MotorLocal.exe"
-UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
 UPDATER_VERSION = "0.1.1"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
@@ -441,16 +440,6 @@ class Updater:
             stage = stage_root / "contenido"; stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
-            # The updater is distributed only inside the verified application ZIP.
-            updater_item = files.get(UPDATER_REL)
-            if getattr(sys, 'frozen', False) and updater_item:
-                staged_updater = stage / updater_item[0]
-                current_updater = Path(sys.executable).resolve()
-                if staged_updater.is_file() and digest(staged_updater) != digest(current_updater):
-                    self.ui(35, 'Hay una nueva versión del actualizador. Esperando confirmación…')
-                    if self.ask_updater_replacement():
-                        self.handoff_updater_replacement(staged_updater, self.root_folder.get())
-                        return
             state_dir.mkdir(parents=True, exist_ok=True)
             zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
