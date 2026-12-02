@@ -99,8 +99,8 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $previousManifest = Get-Content "dist\previous-manifest.json" -Raw | ConvertFrom-Json
-          $previousManifest.updater.commit = "1676feb63c116f606f2b248a17c0f268ff869eb8"
+          $updaterExe = Get-Item "dist\\updater\\MotorLocal-Actualizador.exe"
+          $updaterHash = (Get-FileHash $updaterExe.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -110,7 +110,12 @@ jobs:
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
-            updater = $previousManifest.updater
+            updater = @{
+              commit = "${{ github.sha }}"
+              sha256 = $updaterHash
+              size = [int64]$updaterExe.Length
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
+            }
             files = $files
           }
           $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
