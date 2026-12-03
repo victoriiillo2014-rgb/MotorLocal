@@ -56,7 +56,7 @@ def test_parses_hair_fall_direction_and_exact_location_as_free_text():
         "Ubicación exacta de la caída: Sobre el hombro derecho de la imagen",
         CATALOGS,
     )
-    assert result["Dirección de la caída"] == "Hacia la derecha de la imagen"
+    assert result["Dirección de la caída"] == "Por delante · lado derecho de la imagen"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
@@ -81,6 +81,9 @@ def test_google_prompt_explains_image_relative_left_and_right():
     assert "izquierda de la imagen" in prompt
     assert "no a la anatomía de la persona" in prompt
     assert "Ubicación exacta de la caída" in prompt
+    assert "Por delante · lado izquierdo de la imagen" in prompt
+    assert "Por la espalda" in prompt
+    assert "separadas por punto y coma" in prompt
     assert "Partición" in prompt
 
 
@@ -107,7 +110,7 @@ def test_imports_google_hair_fall_fields_with_full_location_text():
             ],
         },
     )
-    assert result["Dirección de la caída"] == "Hacia la izquierda de la imagen"
+    assert result["Dirección de la caída"] == "Por delante · lado izquierdo de la imagen"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == (
@@ -141,7 +144,7 @@ def test_direction_parser_handles_boxer_braids_and_legacy_side_alias():
     )
     assert result["Peinado"] == "Trenza"
     assert result["Trenza"] == "Doble"
-    assert result["Dirección de la caída"] == "Hacia ambos lados"
+    assert result["Dirección de la caída"] == "Por delante · ambos lados"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == (
@@ -197,3 +200,26 @@ def test_parses_mixed_hair_fall_locations_in_one_field():
         ]},
     )
     assert result["Ubicación exacta de la caída"] == value
+
+
+
+def test_parses_multiple_hair_fall_directions_without_collapsing_them():
+    from motorlocal.core.adapted_learning import parse_adapted_response
+
+    catalogs = {
+        **CATALOGS,
+        "Dirección de la caída": [
+            "Por delante · lado izquierdo de la imagen",
+            "Por delante · lado derecho de la imagen",
+            "Por delante · ambos lados",
+            "Por la espalda",
+        ],
+    }
+    result = parse_adapted_response(
+        "Peinado: Suelto\n"
+        "Dirección de la caída: Por delante · lado izquierdo de la imagen; Por la espalda",
+        catalogs,
+    )
+    assert result["Dirección de la caída"] == (
+        "Por delante · lado izquierdo de la imagen; Por la espalda"
+    )

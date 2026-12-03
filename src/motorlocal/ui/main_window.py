@@ -519,17 +519,16 @@ class MainWindow(QMainWindow):
             cards.append(card)
             cards_by_field[field_name] = card
 
-        # Dirección y ubicación exacta se guardan en campos únicos.
+        # Dirección y ubicación exacta son campos independientes y admiten varias selecciones.
         # La dirección es aplicable a cualquier peinado si se ve hacia dónde cae.
         fall_fields = (
             (
                 "Dirección de la caída",
                 [
-                    "Hacia la izquierda de la imagen",
-                    "Hacia la derecha de la imagen",
-                    "Hacia ambos lados",
-                    "Hacia la espalda",
-                    "Hacia delante (tapando parte del rostro)",
+                    "Por delante · lado izquierdo de la imagen",
+                    "Por delante · lado derecho de la imagen",
+                    "Por delante · ambos lados",
+                    "Por la espalda",
                 ],
                 True,
             ),
@@ -569,20 +568,29 @@ class MainWindow(QMainWindow):
                 self._keep_open = True
 
             def _refresh_text(self):
+                typed = [
+                    part.strip() for part in self.currentText().split(";")
+                    if part.strip() and part.strip() not in self._options
+                ]
                 selected = [
                     self._model.item(i).text()
                     for i in range(self._model.rowCount())
                     if self._model.item(i).checkState() == Qt.CheckState.Checked
                 ]
                 self.setCurrentIndex(-1)
-                self.lineEdit().setText("; ".join(selected))
+                self.lineEdit().setText("; ".join(selected + typed))
 
             def selected_values(self):
-                return [
+                checked = [
                     self._model.item(i).text()
                     for i in range(self._model.rowCount())
                     if self._model.item(i).checkState() == Qt.CheckState.Checked
                 ]
+                typed = [
+                    part.strip() for part in self.currentText().split(";")
+                    if part.strip() and part.strip() not in self._options
+                ]
+                return checked + typed
 
             def set_selected_values(self, value):
                 parts = [part.strip() for part in str(value or "").split(";") if part.strip()]
@@ -593,10 +601,15 @@ class MainWindow(QMainWindow):
                         Qt.CheckState.Checked if item.text() in matched else Qt.CheckState.Unchecked
                     )
                 unmatched = [part for part in parts if part not in self._options]
-                self.lineEdit().setText("; ".join(self.selected_values() + unmatched))
+                checked = [
+                    self._model.item(i).text()
+                    for i in range(self._model.rowCount())
+                    if self._model.item(i).checkState() == Qt.CheckState.Checked
+                ]
+                self.lineEdit().setText("; ".join(checked + unmatched))
 
         for field_name, options, allow_free_text in fall_fields:
-            if field_name == "Ubicación exacta de la caída":
+            if field_name in {"Dirección de la caída", "Ubicación exacta de la caída"}:
                 combo = MultiSelectComboBox(options)
             else:
                 combo = QComboBox()
@@ -635,7 +648,7 @@ class MainWindow(QMainWindow):
                     if combo is None or saved_value is None:
                         continue
                     saved_text = str(saved_value)
-                    if field_name == "Ubicación exacta de la caída":
+                    if field_name in {"Dirección de la caída", "Ubicación exacta de la caída"}:
                         combo.set_selected_values(saved_text)
                         continue
                     index = combo.findText(saved_text, Qt.MatchFlag.MatchFixedString)
@@ -792,6 +805,10 @@ class MainWindow(QMainWindow):
                     combo = fields.get(field_name)
                     if combo is None:
                         continue
+                    if field_name in {"Dirección de la caída", "Ubicación exacta de la caída"}:
+                        combo.set_selected_values(value)
+                        applied.append(f"{field_name}: {value}")
+                        continue
                     index = combo.findText(value, Qt.MatchFlag.MatchFixedString)
                     if index >= 0:
                         combo.setCurrentIndex(index)
@@ -830,6 +847,11 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             attrs = {}
             for key, value in fields.items():
+                if isinstance(value, MultiSelectComboBox):
+                    selected_values = value.selected_values()
+                    if selected_values:
+                        attrs[key] = "; ".join(selected_values)
+                    continue
                 selected = value.currentText().strip()
                 # En controles editables puede haber texto escrito aunque no
                 # exista un índice seleccionado. Solo se omite el placeholder.

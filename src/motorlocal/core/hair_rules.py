@@ -180,58 +180,58 @@ def normalize_attributes(attributes):
         if field in result and not is_field_applicable(field, result):
             result.pop(field, None)
 
-    # Unifica los dos campos antiguos de dirección en uno solo. Si ambos
-    # existen, prioriza la antigua disposición (más descriptiva) sobre el lado.
+    # Unifica los campos antiguos y admite varias direcciones simultáneas.
     direction = result.get("Dirección de la caída", "")
     if not direction:
         disposition = result.pop("Disposición del cabello", "")
         side = result.pop("Lado de caída (imagen)", "")
-        # Si la disposición antigua solo decía «hacia un lado», conserva
-        # el lado concreto que venía en el segundo campo.
         folded_disposition = disposition.casefold()
         has_specific_direction = any(
             token in folded_disposition
-            for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "delante", "adelante")
+            for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "espalda", "delante", "delanter", "adelante")
         )
-        legacy = disposition if has_specific_direction or not side else side
-        if legacy:
-            folded = legacy.casefold()
-            replacements = (
-                ("suelto hacia la izquierda de la imagen", "Hacia la izquierda de la imagen"),
-                ("suelto hacia la derecha de la imagen", "Hacia la derecha de la imagen"),
-                ("suelto hacia ambos lados", "Hacia ambos lados"),
-                ("suelto hacia atrás (por detrás)", "Hacia la espalda"),
-                ("hacia atrás (por detrás)", "Hacia la espalda"),
-                ("hacia la espalda", "Hacia la espalda"),
-                ("caída hacia delante (tapando parte del rostro)", "Hacia delante (tapando parte del rostro)"),
-                ("izquierda de la imagen", "Hacia la izquierda de la imagen"),
-                ("derecha de la imagen", "Hacia la derecha de la imagen"),
-                ("ambos lados", "Hacia ambos lados"),
-            )
-            result["Dirección de la caída"] = next(
-                (canonical for phrase, canonical in replacements if phrase in folded),
-                legacy,
-            )
+        direction = disposition if has_specific_direction or not side else side
     else:
         result.pop("Disposición del cabello", None)
         result.pop("Lado de caída (imagen)", None)
-        folded = direction.casefold()
-        replacements = (
-            ("suelto hacia la izquierda de la imagen", "Hacia la izquierda de la imagen"),
-            ("suelto hacia la derecha de la imagen", "Hacia la derecha de la imagen"),
-            ("suelto hacia ambos lados", "Hacia ambos lados"),
-            ("suelto hacia atrás (por detrás)", "Hacia la espalda"),
-            ("hacia atrás (por detrás)", "Hacia la espalda"),
-            ("hacia la espalda", "Hacia la espalda"),
-            ("caída hacia delante (tapando parte del rostro)", "Hacia delante (tapando parte del rostro)"),
-            ("izquierda de la imagen", "Hacia la izquierda de la imagen"),
-            ("derecha de la imagen", "Hacia la derecha de la imagen"),
-            ("ambos lados", "Hacia ambos lados"),
-        )
-        result["Dirección de la caída"] = next(
-            (canonical for phrase, canonical in replacements if phrase in folded),
-            direction,
-        )
+
+    if direction:
+        normalized_directions = []
+        for part in (piece.strip() for piece in direction.split(";")):
+            if not part:
+                continue
+            folded = part.casefold()
+            has_front = any(token in folded for token in ("delante", "delanter", "adelante", "frontal"))
+            has_back = any(token in folded for token in ("espalda", "atrás", "atras", "por detrás", "por detras"))
+            if has_front and has_back:
+                if "izquierda" in folded:
+                    normalized_directions.append("Por delante · lado izquierdo de la imagen")
+                elif "derecha" in folded:
+                    normalized_directions.append("Por delante · lado derecho de la imagen")
+                else:
+                    normalized_directions.append("Por delante · ambos lados")
+                normalized_directions.append("Por la espalda")
+            elif has_back:
+                normalized_directions.append("Por la espalda")
+            elif has_front:
+                if "izquierda" in folded:
+                    normalized_directions.append("Por delante · lado izquierdo de la imagen")
+                elif "derecha" in folded:
+                    normalized_directions.append("Por delante · lado derecho de la imagen")
+                elif "ambos" in folded or "dos lados" in folded:
+                    normalized_directions.append("Por delante · ambos lados")
+                else:
+                    normalized_directions.append(part)
+            elif "izquierda" in folded:
+                normalized_directions.append("Por delante · lado izquierdo de la imagen")
+            elif "derecha" in folded:
+                normalized_directions.append("Por delante · lado derecho de la imagen")
+            elif "ambos lados" in folded:
+                normalized_directions.append("Por delante · ambos lados")
+            else:
+                normalized_directions.append(part)
+        # Evita duplicados sin cambiar el orden de selección.
+        result["Dirección de la caída"] = "; ".join(dict.fromkeys(normalized_directions))
 
     # La partición/raya no depende del peinado: puede coexistir con suelto,
     # coleta, moño, trenzas o cualquier otro estilo.
