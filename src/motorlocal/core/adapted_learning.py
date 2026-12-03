@@ -260,7 +260,15 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
         for field, aliases in FIELD_ALIASES.items():
             if field not in catalogs or not any(_fold(alias) in folded for alias in aliases):
                 continue
-            value = find_value(line, catalogs[field])
+            if field == "Tonos de las mechas":
+                raw_value = line.split(":", 1)[1].strip() if ":" in line else ""
+                matched = [
+                    value for value in catalogs[field]
+                    if _fold(value) in _fold(raw_value)
+                ]
+                value = "; ".join(matched)
+            else:
+                value = find_value(line, catalogs[field])
             if value and _fold(value) not in {"no determinable", "no identificado", "no especificado"}:
                 result[field] = value
 
