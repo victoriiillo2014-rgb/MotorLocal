@@ -147,7 +147,6 @@ def normalize_attributes(attributes):
     # La partición/raya no depende del peinado: puede coexistir con suelto,
     # coleta, moño, trenzas o cualquier otro estilo.
     return result
-    return result
 
 def visible_fields(attributes):
     """Lista de campos visibles para el formulario con la selección actual."""
