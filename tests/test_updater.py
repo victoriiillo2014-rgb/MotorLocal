@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from updater.actualizador import REPO, extract_verified_package, find_motor_executable, preserve_latest_zip, safe_path, validate_manifest
+from updater.actualizador import MANIFEST_URL, REPO, extract_verified_package, find_motor_executable, preserve_latest_zip, safe_path, validate_manifest
 
 
 def sha(data):
@@ -184,3 +184,7 @@ def test_prepare_rolling_backup_does_not_destroy_last_good_backup(tmp_path):
 
     assert (previous / "version.txt").read_text(encoding="utf-8") == "conservar"
     assert (work / "MotorLocal.exe").exists()
+
+
+def test_manifest_url_uses_distribution_branch():
+    assert MANIFEST_URL == f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
