@@ -212,6 +212,14 @@ jobs:
           path: dist/MotorLocal-Windows.zip
           if-no-files-found: error
           retention-days: 14
+      - name: Publicar el actualizador portable como artefacto para revisión
+        if: steps.updater.outputs.changed == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: MotorLocal-Actualizador-portable
+          path: dist/MotorLocal-Actualizador-portable.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Crear GitHub Release
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v3.0.5
