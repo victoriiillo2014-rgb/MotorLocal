@@ -27,8 +27,8 @@ def test_hairstyle_specific_fields_follow_general_hairstyle():
     assert is_field_applicable("Coleta", {"Peinado": "Coleta"})
     assert not is_field_applicable("Coleta", {"Peinado": "Suelto"})
     attrs = normalize_attributes({"Peinado": "Coleta alta"})
-    assert attrs["Coleta"] == "Alta"\n    assert attrs["Peinado"] == "Coleta"
-    assert attrs["Peinado"] == "Recogido"
+    assert attrs["Coleta"] == "Alta"
+    assert attrs["Peinado"] == "Coleta"
 
 
 def test_incompatible_detail_options_are_filtered():
