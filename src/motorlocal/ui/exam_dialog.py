@@ -205,16 +205,13 @@ class ExamResultDialog(QDialog):
             except Exception:
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
-        # La caída del cabello es distinta de la raya/partición.
-        catalogs["Disposición del cabello"] = [
-            "Suelto hacia la izquierda de la imagen",
-            "Suelto hacia la derecha de la imagen",
-            "Suelto hacia ambos lados",
-            "Suelto hacia atrás (por detrás)",
-            "Caída hacia delante (tapando parte del rostro)",
-        ]
-        catalogs["Lado de caída (imagen)"] = [
-            "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+        # La dirección de caída es un único dato, independiente de la raya.
+        catalogs["Dirección de la caída"] = [
+            "Hacia la izquierda de la imagen",
+            "Hacia la derecha de la imagen",
+            "Hacia ambos lados",
+            "Hacia atrás (por detrás)",
+            "Hacia delante (tapando parte del rostro)",
         ]
         volume_catalog = load_catalog(catalog_dir / "volumen_y_acabados.json")
         volume_labels = [item["label"] for item in volume_catalog["items"]]
@@ -239,11 +236,8 @@ class ExamResultDialog(QDialog):
             tokens = split_predicted_values(predicted)
             checks = []
             side_choices = (
-                catalogs["Disposición del cabello"]
-                if field == "Disposición del cabello"
-                else [
-                    "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
-                ] if field == "Lado de caída (imagen)" else []
+                catalogs["Dirección de la caída"]
+                if field == "Dirección de la caída" else []
             )
             if side_choices:
                 # Estas casillas aparecen aunque Google no haya podido determinar
@@ -279,7 +273,7 @@ class ExamResultDialog(QDialog):
 
             correction = QComboBox()
             correction.setMinimumWidth(180)
-            if field in {"Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída"}:
+            if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
                 correction.setEditable(True)
                 correction.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
                 correction.setPlaceholderText("Escribe el dato exacto")
@@ -293,19 +287,19 @@ class ExamResultDialog(QDialog):
             # Dos líneas ya no compiten por una fila de 48 px: las casillas
             # y el campo de texto ocupan columnas independientes.
             self.table.setRowHeight(
-                row, 142 if field == "Disposición del cabello" else 82 if field == "Lado de caída (imagen)" else 58
+                row, 142 if field == "Dirección de la caída" else 58
             )
 
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
-                    # El lado de caída se puede elegir directamente, incluso
+                    # La dirección de caída se puede elegir directamente, incluso
                     # cuando la evaluación todavía está en «Pendiente».
                     # La selección manual cambiará después el estado a Incorrecto.
-                    if field_name in {"Disposición del cabello", "Lado de caída (imagen)"}:
+                    if field_name == "Dirección de la caída":
                         check.setEnabled(True)
                     else:
                         check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
-                    if field_name not in {"Disposición del cabello", "Lado de caída (imagen)"}:
+                    if field_name != "Dirección de la caída":
                         if label == "Incorrecto":
                             check.setChecked(False)
                         elif label == "Correcto":
