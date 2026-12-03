@@ -218,7 +218,7 @@ def cleanup_legacy_backups(state_dir):
     for name in ("respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"):
         path = state_dir / name
         if path.is_dir():
-            shutil.rmtree(path, ignore_errors=False)
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def find_motor_executable(root):
