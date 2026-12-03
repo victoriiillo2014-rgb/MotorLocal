@@ -270,3 +270,44 @@ def test_cleanup_legacy_backups_preserves_configuration_and_latest_zip(tmp_path)
     ))
     assert (state / "config.json").is_file()
     assert (state / "CopiasZIP" / "MotorLocal-Windows-ultimo.zip").read_bytes() == b"latest"
+
+
+def test_close_motor_gracefully_requests_normal_close_without_force(tmp_path, monkeypatch):
+    import updater.actualizador as updater
+
+    calls = []
+    scans = {"count": 0}
+
+    class Process:
+        info = {"pid": 4321, "name": "MotorLocal.exe"}
+
+    def process_iter(_attrs):
+        scans["count"] += 1
+        return [Process()] if scans["count"] == 1 else []
+
+    monkeypatch.setattr(updater.psutil, "process_iter", process_iter)
+    monkeypatch.setattr(
+        updater.subprocess, "run",
+        lambda args, **kwargs: calls.append((args, kwargs))
+    )
+    monkeypatch.setattr(updater.time, "sleep", lambda _seconds: None)
+
+    updater.close_motor_gracefully(timeout=1)
+
+    assert calls
+    assert calls[0][0][:3] == ["taskkill", "/PID", "4321"]
+    assert "/F" not in calls[0][0]
+
+
+def test_close_motor_gracefully_aborts_if_application_stays_open(monkeypatch):
+    import updater.actualizador as updater
+
+    class Process:
+        info = {"pid": 4321, "name": "MotorLocal.exe"}
+
+    monkeypatch.setattr(updater.psutil, "process_iter", lambda _attrs: [Process()])
+    monkeypatch.setattr(updater.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(updater.time, "sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match="sigue abierto"):
+        updater.close_motor_gracefully(timeout=0)
