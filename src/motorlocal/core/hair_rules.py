@@ -2,6 +2,19 @@
 
 from __future__ import annotations
 
+FALL_LOCATION_OPTIONS = [
+    "Junto a la mejilla izquierda de la imagen",
+    "Junto a la mejilla derecha de la imagen",
+    "Sobre el hombro izquierdo de la imagen",
+    "Sobre el hombro derecho de la imagen",
+    "Sobre ambos hombros",
+    "Sobre el pecho",
+    "Por la espalda",
+    "Por detrás de la cabeza (nuca)",
+    "Sobre la frente",
+    "A ambos lados del rostro"
+]
+
 FIELDS = [
     "Color", "Tono fantasía", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
@@ -38,6 +51,8 @@ def _has(value, *tokens):
 def is_field_applicable(field, attributes):
     """Indica si una categoría dependiente tiene sentido con los datos actuales."""
     attrs = attributes or {}
+    if field == "Tono fantasía":
+        return _has(attrs.get("Color"), "fantasía", "fantasia")
     if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
         # Cualquier peinado puede tener una dirección de caída visible:
         # dos trenzas pueden caer a ambos lados, una coleta hacia delante, etc.

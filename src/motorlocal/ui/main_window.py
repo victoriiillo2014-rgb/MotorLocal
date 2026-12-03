@@ -14,7 +14,7 @@ from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
-from motorlocal.core.hair_rules import PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
+from motorlocal.core.hair_rules import FALL_LOCATION_OPTIONS, PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
 from motorlocal.core.adapted_learning import (
     load_learning_catalogs, parse_adapted_response, prepare_adapted_package,
 )
@@ -492,7 +492,7 @@ class MainWindow(QMainWindow):
                 ],
                 True,
             ),
-            ("Ubicación exacta de la caída", [], True),
+            ("Ubicación exacta de la caída", FALL_LOCATION_OPTIONS, True),
         )
         for field_name, options, allow_free_text in fall_fields:
             combo = QComboBox()
@@ -501,7 +501,11 @@ class MainWindow(QMainWindow):
             if allow_free_text:
                 combo.setEditable(True)
                 combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                combo.setPlaceholderText("Describe dónde cae exactamente el cabello")
+                combo.setPlaceholderText(
+                    "Elige una ubicación o escribe la descripción exacta"
+                    if field_name == "Ubicación exacta de la caída"
+                    else "Selecciona o describe la dirección de la caída"
+                )
             fields[field_name] = combo
             card = add_field_card(field_name, combo)
             cards.append(card)
