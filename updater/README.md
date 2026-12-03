@@ -15,16 +15,16 @@ A partir de ahí el propio actualizador podrá renovarse: descarga el ZIP portab
 
 ## Actualizaciones normales
 
-- El botón **Actualizar MotorLocal** actualiza únicamente la aplicación.
-- El actualizador permanece en su carpeta fija `Actualizador`; no se copia dentro de nuevas carpetas ni se sustituye durante una actualización normal.
-- El botón **Actualizar solo el actualizador** comprueba si hay una versión propia nueva y pide confirmación antes de reemplazarlo.
+- Al pulsar **Actualizar MotorLocal**, primero comprueba si existe una versión nueva del actualizador. Si la hay, sustituye la carpeta portable completa y continúa automáticamente con la actualización de MotorLocal, igual que CambiadorChroma.
+- El actualizador permanece en su carpeta fija `Actualizador`; no se copia dentro de nuevas carpetas en cada actualización normal.
+- El botón **Actualizar solo el actualizador** permite renovar únicamente esa carpeta, sin modificar MotorLocal.
 - Las actualizaciones de MotorLocal descargan el ZIP de la aplicación y verifican el SHA-256 del paquete y de cada archivo antes de instalar.
 - Los archivos temporales y la copia transaccional para poder revertir un fallo se guardan en la carpeta temporal de Windows y se eliminan al terminar. En `Datos/Actualizador/CopiasZIP` se conserva únicamente el último ZIP verificado, sustituyendo el anterior. Tras una operación correcta se limpian las carpetas históricas `respaldo-anterior`, `respaldo-en-curso` y `respaldo-anterior-temporal`.
-- En `Datos/Actualizador` solo permanecen la configuración de la instalación y el manifiesto de archivos instalados.
+- En `Datos/Actualizador` permanecen la configuración y el manifiesto de archivos instalados; en `CopiasZIP` queda un único ZIP verificado, siempre el más reciente.
 
 ## Protección de datos
 
-- No se modifica `Datos`, fotografías, referencias, modelos, bases de datos ni el Cambiador.
+- No se modifican los datos de usuario, fotografías, referencias, modelos, bases de datos ni el Cambiador. Solo se usa `Datos/Actualizador` para la configuración, el manifiesto y el último ZIP verificado.
 - Se rechazan rutas absolutas, traversal, enlaces simbólicos y rutas de datos protegidos.
 - Si una sustitución falla, se restauran los archivos de la operación desde la copia temporal antes de cerrar el proceso.
 - El actualizador se reemplaza mediante PowerShell oculto, espera al cierre de su propio proceso y comprueba que la nueva carpeta arranque antes de eliminar la anterior.
