@@ -81,6 +81,9 @@ def test_google_prompt_explains_image_relative_left_and_right():
     assert "izquierda de la imagen" in prompt
     assert "no a la anatomía de la persona" in prompt
     assert "Ubicación exacta de la caída" in prompt
+    assert "Por delante · lado izquierdo de la imagen" in prompt
+    assert "Por la espalda" in prompt
+    assert "separadas por punto y coma" in prompt
     assert "Partición" in prompt
 
 
@@ -197,3 +200,26 @@ def test_parses_mixed_hair_fall_locations_in_one_field():
         ]},
     )
     assert result["Ubicación exacta de la caída"] == value
+
+
+
+def test_parses_multiple_hair_fall_directions_without_collapsing_them():
+    from motorlocal.core.adapted_learning import parse_adapted_response
+
+    catalogs = {
+        **CATALOGS,
+        "Dirección de la caída": [
+            "Por delante · lado izquierdo de la imagen",
+            "Por delante · lado derecho de la imagen",
+            "Por delante · ambos lados",
+            "Por la espalda",
+        ],
+    }
+    result = parse_adapted_response(
+        "Peinado: Suelto\n"
+        "Dirección de la caída: Por delante · lado izquierdo de la imagen; Por la espalda",
+        catalogs,
+    )
+    assert result["Dirección de la caída"] == (
+        "Por delante · lado izquierdo de la imagen; Por la espalda"
+    )
