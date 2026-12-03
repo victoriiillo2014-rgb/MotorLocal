@@ -78,7 +78,7 @@ def test_google_prompt_explains_image_relative_left_and_right():
     prompt = build_adapted_prompt(CATALOGS)
     assert "Dirección de la caída" in prompt
     assert "Lado de caída (imagen)" not in prompt
-    assert "Izquierda de la imagen" in prompt
+    assert "izquierda de la imagen" in prompt
     assert "no a la anatomía de la persona" in prompt
     assert "Ubicación exacta de la caída" in prompt
     assert "Partición" in prompt
