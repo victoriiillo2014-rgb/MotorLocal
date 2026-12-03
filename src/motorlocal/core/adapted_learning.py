@@ -1,0 +1,190 @@
+"""Preparación e importación sencilla de análisis externos para el aprendizaje de Pelo."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+from motorlocal.core.hair_rules import PARENT_OPTIONS, normalize_attributes
+from motorlocal.core.catalog_loader import load_catalog
+
+
+CATALOG_FILES = {
+    "Color": "colores.json",
+    "Longitud": "longitudes.json",
+    "Textura": "texturas.json",
+    "Tipo de flequillo": "flequillos.json",
+    "Peinado": "peinados.json",
+    "Recogido": "recogidos.json",
+    "Coleta": "coletas.json",
+    "Trenza": "trenzas.json",
+    "Moño": "monos.json",
+    "Tipo de capas y degradados": "capas_y_degradados.json",
+    "Partición": "particiones.json",
+    "Peluca o extensión": "pelucas_y_extensiones.json",
+    "Tipo de accesorio": "accesorios.json",
+}
+FIELD_ALIASES = {
+    "Color": ("color", "tono"),
+    "Longitud": ("longitud", "largo", "largura"),
+    "Textura": ("textura",),
+    "Tipo de flequillo": ("flequillo", "tipo de flequillo"),
+    "Peinado": ("peinado", "estilo"),
+    "Recogido": ("recogido",),
+    "Coleta": ("coleta", "coletas"),
+    "Trenza": ("trenza", "trenzas"),
+    "Moño": ("moño", "monos"),
+    "Tipo de capas y degradados": ("capas", "degradado", "capas y degradados"),
+    "Partición": ("partición", "particion", "raya"),
+    "Peluca o extensión": ("peluca", "extensión", "extension", "postizo"),
+    "Tipo de accesorio": ("accesorio", "accesorios"),
+    "Volumen": ("volumen",),
+    "Acabado": ("acabado",),
+}
+
+
+def _fold(value: str) -> str:
+    value = unicodedata.normalize("NFKD", str(value or "").casefold())
+    return "".join(char for char in value if not unicodedata.combining(char))
+
+
+def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
+    catalogs = {}
+    for field, filename in CATALOG_FILES.items():
+        catalog = load_catalog(catalog_dir / filename)
+        catalogs[field] = [item["label"] for item in catalog["items"]]
+    catalogs.update(PARENT_OPTIONS)
+    volume = load_catalog(catalog_dir / "volumen_y_acabados.json")
+    labels = [item["label"] for item in volume["items"]]
+    catalogs["Volumen"] = [v for v in labels if v in {"Bajo", "Medio", "Alto", "Muy alto"}]
+    catalogs["Acabado"] = [v for v in labels if v not in {"Bajo", "Medio", "Alto", "Muy alto"}]
+    catalogs["Peinado"] = [v for v in catalogs["Peinado"] if v not in {
+        "Coleta alta", "Coleta baja", "Coleta lateral", "Coletas dobles",
+        "Moño alto", "Moño bajo", "Moño lateral", "Moños dobles", "Trenzado",
+    }]
+    catalogs["Peinado"].extend(["Coleta", "Trenza", "Moño"])
+    return catalogs
+
+
+def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
+    sections = [
+        "Analiza exclusivamente las características del cabello de la fotografía adjunta.",
+        "Si también se adjunta la fotografía original completa, úsala solo como contexto; "
+        "la referencia principal para describir el cabello es el recorte de pelo.",
+        "Revisa todas las categorías siguientes, una por una. No inventes características "
+        "ni valores que no estén en el catálogo. Si algo no se distingue, escribe «No determinable».",
+        "Cuando detectes flequillo, indica primero si hay flequillo y después su tipo. "
+        "Haz lo mismo con capas/degradado y accesorios. Si detectas coleta, trenza o moño, "
+        "indica el tipo correspondiente. Distingue ausencia de falta de visibilidad.",
+        "Devuelve una línea por característica con este formato exacto: "
+        "«Categoría: valor». Usa los nombres de categoría y valores del catálogo. "
+        "No añadas explicaciones entre las líneas.",
+        "",
+        "CATÁLOGO COMPLETO DE MOTORLOCAL:",
+    ]
+    for field, values in catalogs.items():
+        sections.append(f"- {field}: " + " | ".join(values))
+    sections.extend([
+        "",
+        "Incluye expresamente una línea para cada categoría que puedas evaluar. "
+        "Para una característica no visible, usa «No determinable»; no la confundas con «No» "
+        "o «Sin ...».",
+    ])
+    return "\n".join(sections)
+
+
+def prepare_adapted_package(root: Path, original_path: Path, crop_path: Path,
+                            catalog_dir: Path) -> Path:
+    """Crea un paquete con la imagen original, el recorte y el prompt sincronizado."""
+    root = Path(root)
+    original_path = Path(original_path)
+    crop_path = Path(crop_path)
+    catalogs = load_learning_catalogs(catalog_dir)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    folder = root / "AprendizajeAdaptado" / stamp
+    folder.mkdir(parents=True, exist_ok=False)
+    shutil.copy2(original_path, folder / ("foto_original" + original_path.suffix.lower()))
+    shutil.copy2(crop_path, folder / ("recorte_pelo" + crop_path.suffix.lower()))
+    (folder / "mensaje.txt").write_text(
+        build_adapted_prompt(catalogs), encoding="utf-8"
+    )
+    return folder
+
+
+def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[str, str]:
+    """Asocia una pareja categoría/valor solo cuando aparece en la misma línea."""
+    result: dict[str, str] = {}
+    if not text:
+        return result
+
+    def find_value(line: str, values: list[str]) -> str | None:
+        folded = _fold(line)
+        matches = []
+        for value in values:
+            candidate = _fold(value)
+            if candidate and re.search(r"(?<!\w)" + re.escape(candidate) + r"(?!\w)", folded):
+                matches.append(value)
+        return max(matches, key=len) if matches else None
+
+    for raw_line in text.splitlines():
+        line = raw_line.strip().lstrip("-•* ").strip()
+        folded = _fold(line)
+        if not line:
+            continue
+
+        # Los selectores padre se deducen de expresiones explícitas.
+        if "flequillo" in folded:
+            if re.search(r"\b(sin|no tiene|no lleva|ausencia de)\b", folded):
+                result["Flequillo"] = "Sin flequillo"
+            else:
+                value = find_value(line, catalogs.get("Tipo de flequillo", []))
+                if value and _fold(value) != "sin flequillo":
+                    result["Flequillo"] = "Con flequillo"
+                    result["Tipo de flequillo"] = value
+        if "capas" in folded or "degradado" in folded:
+            if re.search(r"\b(sin|no tiene|no lleva|ausencia de)\b", folded):
+                result["Capas y degradados"] = "Sin capas ni degradado"
+            else:
+                value = find_value(line, catalogs.get("Tipo de capas y degradados", []))
+                if value and _fold(value) != "sin capas":
+                    result["Capas y degradados"] = "Con capas o degradado"
+                    result["Tipo de capas y degradados"] = value
+        if "accesorio" in folded:
+            if re.search(r"\b(sin|no tiene|no lleva|ausencia de)\b", folded):
+                result["Accesorios"] = "Sin accesorios"
+            else:
+                value = find_value(line, catalogs.get("Tipo de accesorio", []))
+                if value:
+                    result["Accesorios"] = "Con accesorios"
+                    result["Tipo de accesorio"] = value
+
+        for field, aliases in FIELD_ALIASES.items():
+            if field not in catalogs or not any(_fold(alias) in folded for alias in aliases):
+                continue
+            value = find_value(line, catalogs[field])
+            if value and _fold(value) not in {"no determinable", "no identificado", "no especificado"}:
+                result[field] = value
+
+        # Expresiones naturales cortas acordadas: «Flequillo recto»,
+        # «Textura ondulada», «Coleta alta». No se aceptan palabras aisladas.
+        if "coleta" in folded:
+            value = find_value(line, catalogs.get("Coleta", []))
+            if value:
+                result["Peinado"] = "Recogido"
+                result["Coleta"] = value
+        if "trenza" in folded:
+            value = find_value(line, catalogs.get("Trenza", []))
+            if value:
+                result["Peinado"] = "Recogido"
+                result["Trenza"] = value
+        if "moño" in folded or "mono" in folded:
+            value = find_value(line, catalogs.get("Moño", []))
+            if value:
+                result["Peinado"] = "Recogido"
+                result["Moño"] = value
+
+    return normalize_attributes(result)
