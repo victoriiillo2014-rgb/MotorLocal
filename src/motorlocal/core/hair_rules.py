@@ -22,9 +22,9 @@ DETAIL_FIELDS = {
 }
 
 NO_VALUES = {
-    "Flequillo": {"sin flequillo", "no", "ninguno", "ninguna"},
-    "Capas y degradados": {"sin capas", "sin capas ni degradado", "sin degradado", "no"},
-    "Accesorios": {"sin accesorios", "ninguno", "ninguna", "no"},
+    "Flequillo": {"sin flequillo", "falta flequillo", "no tiene flequillo", "no lleva flequillo", "no", "ninguno", "ninguna"},
+    "Capas y degradados": {"sin capas", "sin capas ni degradado", "sin degradado", "falta capas", "no tiene capas", "no lleva capas", "no"},
+    "Accesorios": {"sin accesorios", "sin accesorio", "falta accesorio", "falta accesorios", "no tiene accesorio", "no tiene accesorios", "no lleva accesorio", "no lleva accesorios", "ningún accesorio", "ningun accesorio", "ninguno", "ninguna", "no"},
 }
 
 def _text(value):
@@ -70,6 +70,14 @@ def normalize_attributes(attributes):
         ("Accesorios", "Tipo de accesorio", NO_VALUES["Accesorios"], "Con accesorios", "Sin accesorios"),
     ):
         value = result.get(parent, "")
+        detail_value = result.get(detail, "")
+        # Algunas respuestas del examen expresan la ausencia en el campo de
+        # detalle (por ejemplo, "Tipo de accesorio: Falta accesorio").
+        # Debe convertirse en ausencia, nunca en un accesorio positivo.
+        if detail_value and detail_value.casefold() in no_values:
+            result[parent] = no_label
+            result.pop(detail, None)
+            value = no_label
         if value and value.casefold() not in {yes_label.casefold(), no_label.casefold()}:
             if value.casefold() in no_values:
                 result[parent] = no_label

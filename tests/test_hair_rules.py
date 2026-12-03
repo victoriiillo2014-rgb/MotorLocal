@@ -38,3 +38,17 @@ def test_incompatible_detail_options_are_filtered():
     assert "Coleta alta" not in filtered_options(
         "Peinado", ["Suelto", "Coleta alta"], {}
     )
+
+
+def test_missing_accessory_phrases_are_saved_as_absence_not_positive_detail():
+    for field in ("Accesorios", "Tipo de accesorio"):
+        attrs = normalize_attributes({field: "Falta accesorio"})
+        assert attrs == {"Accesorios": "Sin accesorios"}
+        assert not is_field_applicable("Tipo de accesorio", attrs)
+
+
+def test_missing_bangs_and_layers_are_normalized_without_crashing():
+    bangs = normalize_attributes({"Tipo de flequillo": "Falta flequillo"})
+    layers = normalize_attributes({"Capas y degradados": "No lleva capas"})
+    assert bangs == {"Flequillo": "Sin flequillo"}
+    assert layers == {"Capas y degradados": "Sin capas ni degradado"}
