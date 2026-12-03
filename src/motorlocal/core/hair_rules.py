@@ -201,7 +201,7 @@ def normalize_attributes(attributes):
             if not part:
                 continue
             folded = part.casefold()
-            has_front = any(token in folded for token in ("delante", "adelante", "frontal"))
+            has_front = any(token in folded for token in ("delante", "delanter", "adelante", "frontal"))
             has_back = any(token in folded for token in ("espalda", "atrás", "atras", "por detrás", "por detras"))
             if has_front and has_back:
                 if "izquierda" in folded:
