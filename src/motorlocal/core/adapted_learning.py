@@ -15,6 +15,7 @@ from motorlocal.core.catalog_loader import load_catalog
 
 CATALOG_FILES = {
     "Color": "colores.json",
+    "Tono fantasía": "tonos_fantasia.json",
     "Longitud": "longitudes.json",
     "Textura": "texturas.json",
     "Tipo de flequillo": "flequillos.json",
@@ -30,6 +31,7 @@ CATALOG_FILES = {
 }
 FIELD_ALIASES = {
     "Color": ("color", "tono"),
+    "Tono fantasía": ("tono fantasía", "tono de fantasía", "tonalidad fantasía"),
     "Longitud": ("longitud", "largo", "largura"),
     "Textura": ("textura",),
     "Tipo de flequillo": ("flequillo", "tipo de flequillo"),
@@ -80,6 +82,9 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Cuando detectes flequillo, indica primero si hay flequillo y después su tipo. "
         "Haz lo mismo con capas/degradado y accesorios. Si detectas coleta, trenza o moño, "
         "indica el tipo correspondiente. Distingue ausencia de falta de visibilidad.",
+        "Si el color es Fantasía, añade obligatoriamente otra línea «Tono fantasía: valor» "
+        "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
+        "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
         "Devuelve una línea por característica con este formato exacto: "
         "«Categoría: valor». Usa los nombres de categoría y valores del catálogo. "
         "No añadas explicaciones entre las líneas.",
@@ -147,6 +152,14 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
         folded = _fold(line)
         if not line:
             continue
+
+        # El tono fantasía solo es válido cuando el color principal es Fantasía.
+        if "fantasia" in folded and ("color" in folded or "tono" in folded):
+            if "color" in folded:
+                result["Color"] = "Fantasía"
+            fantasy_tone = find_value(line, catalogs.get("Tono fantasía", []))
+            if fantasy_tone:
+                result["Tono fantasía"] = fantasy_tone
 
         # Los selectores padre se deducen de expresiones explícitas.
         if "flequillo" in folded:

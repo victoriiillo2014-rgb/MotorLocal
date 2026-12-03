@@ -398,6 +398,7 @@ class MainWindow(QMainWindow):
         catalog_dir = Path(__file__).resolve().parents[1] / "modules" / "pelo" / "catalogs"
         field_catalogs = [
             ("Color", "colores.json"),
+            ("Tono fantasía", "tonos_fantasia.json"),
             ("Longitud", "longitudes.json"),
             ("Textura", "texturas.json"),
             ("Flequillo", None),
@@ -484,7 +485,7 @@ class MainWindow(QMainWindow):
                 card.setVisible(is_field_applicable(name, current))
 
         for name, combo in fields.items():
-            if name in {"Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
+            if name in {"Color", "Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
                 combo.currentTextChanged.connect(update_category_visibility)
         update_category_visibility()
 
