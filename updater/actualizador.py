@@ -359,11 +359,20 @@ class Updater:
 
         current_dir = Path(sys.executable).resolve().parent
         current_exe = current_dir / UPDATER_EXE
-        if not current_exe.is_file() or not (current_dir / "_internal").is_dir():
+        if not current_exe.is_file() or current_dir.name.casefold() != "actualizador":
             raise RuntimeError(
-                "El actualizador aún no está instalado en formato portable. "
-                "Instala una vez la carpeta Actualizador completa y vuelve a abrirlo."
+                "No puedo sustituir el actualizador de forma segura. "
+                "Debe ejecutarse desde la carpeta Actualizador de MotorLocal."
             )
+
+        # Migración automática desde el actualizador antiguo de un solo EXE.
+        # Conserva la ruta guardada y evita pedir al usuario que vuelva a localizar MotorLocal.
+        legacy_config = current_dir / "Datos" / "Actualizador" / "config.json"
+        app_state_dir = Path(self.exe.get()).resolve().parent / "Datos" / "Actualizador"
+        new_config = app_state_dir / "config.json"
+        if legacy_config.is_file() and not new_config.exists():
+            app_state_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(legacy_config, new_config)
         replacement_dir = current_dir.with_name(current_dir.name + ".new")
         backup_dir = current_dir.with_name(current_dir.name + ".old")
         helper_path = None
