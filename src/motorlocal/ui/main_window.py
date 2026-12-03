@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 import json
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
 from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
-from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
+from PySide6.QtGui import QPixmap, QStandardItem, QStandardItemModel, QStandardItemModel, QStandardItem
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
@@ -568,13 +568,17 @@ class MainWindow(QMainWindow):
                 self._keep_open = True
 
             def _refresh_text(self):
+                typed = [
+                    part.strip() for part in self.currentText().split(";")
+                    if part.strip() and part.strip() not in self._options
+                ]
                 selected = [
                     self._model.item(i).text()
                     for i in range(self._model.rowCount())
                     if self._model.item(i).checkState() == Qt.CheckState.Checked
                 ]
                 self.setCurrentIndex(-1)
-                self.lineEdit().setText("; ".join(selected))
+                self.lineEdit().setText("; ".join(selected + typed))
 
             def selected_values(self):
                 checked = [
