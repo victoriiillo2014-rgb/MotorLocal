@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
             cards.append(card)
             cards_by_field[field_name] = card
 
-        # Dirección y ubicación exacta se guardan en campos únicos.
+        # Dirección y ubicación exacta son campos independientes y admiten varias selecciones.
         # La dirección es aplicable a cualquier peinado si se ve hacia dónde cae.
         fall_fields = (
             (
