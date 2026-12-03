@@ -478,6 +478,41 @@ class MainWindow(QMainWindow):
             cards.append(card)
             cards_by_field[field_name] = card
 
+        # Estos tres datos ya los devuelve Google y el parser los reconoce,
+        # pero deben existir también como controles reales para poder
+        # importarlos y guardarlos junto al resto de características.
+        fall_fields = (
+            (
+                "Disposición del cabello",
+                [
+                    "Suelto hacia la izquierda de la imagen",
+                    "Suelto hacia la derecha de la imagen",
+                    "Suelto hacia ambos lados",
+                    "Suelto hacia atrás (por detrás)",
+                    "Caída hacia delante (tapando parte del rostro)",
+                ],
+                False,
+            ),
+            (
+                "Lado de caída (imagen)",
+                ["Izquierda de la imagen", "Derecha de la imagen", "Ambos lados"],
+                False,
+            ),
+            ("Ubicación exacta de la caída", [], True),
+        )
+        for field_name, options, allow_free_text in fall_fields:
+            combo = QComboBox()
+            combo.addItem("No especificado")
+            combo.addItems(options)
+            if allow_free_text:
+                combo.setEditable(True)
+                combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                combo.setPlaceholderText("Describe dónde cae exactamente el cabello")
+            fields[field_name] = combo
+            card = add_field_card(field_name, combo)
+            cards.append(card)
+            cards_by_field[field_name] = card
+
         def update_category_visibility(*_args):
             current = {name: combo.currentText() for name, combo in fields.items()
                        if combo.currentIndex() > 0}
@@ -638,6 +673,11 @@ class MainWindow(QMainWindow):
                     if index >= 0:
                         combo.setCurrentIndex(index)
                         applied.append(f"{field_name}: {value}")
+                    elif combo.isEditable():
+                        # La ubicación exacta es texto libre: conservar la
+                        # descripción completa de Google sin recortarla.
+                        combo.setEditText(value)
+                        applied.append(f"{field_name}: {value}")
                 update_category_visibility()
                 adapted_status.setText(
                     f"Casillas identificadas: {len(applied)} · Revisa el formulario antes de guardar."
@@ -667,8 +707,12 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             attrs = {}
             for key, value in fields.items():
-                selected = value.currentText()
-                if value.currentIndex() == 0:
+                selected = value.currentText().strip()
+                # En controles editables puede haber texto escrito aunque no
+                # exista un índice seleccionado. Solo se omite el placeholder.
+                if not selected or (
+                    value.currentIndex() == 0 and selected == value.itemText(0)
+                ):
                     continue
                 if key in custom_fields and any(term in selected.casefold() for term in ("personalizado", "otro", "otros")):
                     custom_value = custom_fields[key].text().strip()
