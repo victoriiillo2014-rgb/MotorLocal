@@ -191,8 +191,8 @@ def preserve_latest_zip(zip_path, app_dir, manifest):
     """Conserva una sola copia ZIP verificada, igual que el actualizador del Cambiador."""
     backup_dir = Path(app_dir) / "Datos" / "Actualizador" / "CopiasZIP"
     backup_dir.mkdir(parents=True, exist_ok=True)
-    destination = backup_dir / "MotorLocal-Actualizacion-ultimo.zip"
-    temporary = backup_dir / "MotorLocal-Actualizacion-ultimo.zip.tmp"
+    destination = backup_dir / "MotorLocal-Windows-ultimo.zip"
+    temporary = backup_dir / "MotorLocal-Windows-ultimo.zip.tmp"
     shutil.copy2(zip_path, temporary)
     os.replace(temporary, destination)
     for old_zip in backup_dir.glob("MotorLocal-Actualizacion-*.zip"):
@@ -206,10 +206,19 @@ def preserve_latest_zip(zip_path, app_dir, manifest):
         "size": package["size"],
         "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
-    metadata_tmp = backup_dir / "informacion-motorlocal.json.tmp"
+    metadata_tmp = backup_dir / "informacion.json.tmp"
     metadata_tmp.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(metadata_tmp, backup_dir / "informacion-motorlocal.json")
+    os.replace(metadata_tmp, backup_dir / "informacion.json")
     return destination
+
+
+def cleanup_legacy_backups(state_dir):
+    """Retira las copias históricas del actualizador anterior tras una operación segura."""
+    state_dir = Path(state_dir)
+    for name in ("respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"):
+        path = state_dir / name
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=False)
 
 
 def find_motor_executable(root):
@@ -564,6 +573,7 @@ try {
                     if local.is_file() and digest(local) == old_sha:
                         removed.append((name, local))
             if not changed and not removed:
+                cleanup_legacy_backups(state_dir)
                 self.ui(100, "MotorLocal ya está actualizado.")
                 self.root.after(0, lambda: messagebox.showinfo(
                     "MotorLocal actualizado",
@@ -613,6 +623,7 @@ try {
             temp_manifest = state_dir / "install-manifest.tmp"
             temp_manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
             os.replace(temp_manifest, installed_manifest)
+            cleanup_legacy_backups(state_dir)
             self.ui(100, "Actualización completada correctamente.")
             msg = (
                 f"Archivos de MotorLocal instalados o actualizados: {len(changed)}\n"
