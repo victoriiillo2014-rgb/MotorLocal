@@ -109,6 +109,13 @@ def normalize_attributes(attributes):
         elif not _has(result.get("Color"), "fantasía", "fantasia"):
             result.pop("Tono fantasía", None)
 
+    # No conservar selectores dependientes cuando se cambia el color principal
+    # o se deja de indicar una combinación de varios tonos.
+    if not is_field_applicable("Tonos de las mechas", result):
+        result.pop("Tonos de las mechas", None)
+    if not is_field_applicable("Color predominante", result):
+        result.pop("Color predominante", None)
+
     # Compatibilidad con fichas antiguas: antes el selector padre y el tipo
     # estaban mezclados en un único campo.
     for parent, detail, no_values, yes_label, no_label in (
