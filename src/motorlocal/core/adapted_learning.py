@@ -262,10 +262,14 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
                 continue
             if field == "Tonos de las mechas":
                 raw_value = line.split(":", 1)[1].strip() if ":" in line else ""
-                matched = [
-                    value for value in catalogs[field]
-                    if _fold(value) in _fold(raw_value)
-                ]
+                matched = []
+                folded_raw = _fold(raw_value)
+                for candidate in sorted(catalogs[field], key=len, reverse=True):
+                    folded_candidate = _fold(candidate)
+                    if folded_candidate in folded_raw and not any(
+                        folded_candidate in _fold(existing) for existing in matched
+                    ):
+                        matched.append(candidate)
                 value = "; ".join(matched)
             else:
                 value = find_value(line, catalogs[field])
