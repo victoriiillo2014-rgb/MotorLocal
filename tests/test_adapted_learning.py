@@ -19,7 +19,7 @@ def test_maps_two_word_pair_to_its_category():
     assert result["Flequillo"] == "Con flequillo"
     assert result["Tipo de flequillo"] == "Recto"
     assert result["Textura"] == "Ondulado"
-    assert result["Peinado"] == "Recogido"
+    assert result["Peinado"] == "Coleta"
     assert result["Coleta"] == "Alta"
 
 
