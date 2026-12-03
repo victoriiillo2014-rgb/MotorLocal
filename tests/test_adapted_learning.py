@@ -173,7 +173,7 @@ def test_parses_highlight_tones_and_predominant_color():
     from motorlocal.core.adapted_learning import parse_adapted_response
 
     catalogs = {
-        **CATALOGS,
+        **{**CATALOGS, "Color": [*CATALOGS["Color"], "Mechas"]},
         "Tonos de las mechas": ["Rubio miel", "Cobrizo", "Caramelo"],
         "Color predominante": ["Rubio miel", "Cobrizo", "Caramelo"],
     }
