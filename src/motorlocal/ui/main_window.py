@@ -549,10 +549,11 @@ class MainWindow(QMainWindow):
                 self._options = set(options)
                 for option in options:
                     item = QStandardItem(option)
-                    item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                    item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable)
                     item.setData(Qt.CheckState.Unchecked, Qt.ItemDataRole.CheckStateRole)
                     self._model.appendRow(item)
-                self.view().pressed.connect(self._toggle_option)
+                self.view().pressed.connect(self._keep_popup_open)
+                self._model.itemChanged.connect(lambda _item: self._refresh_text())
                 self.lineEdit().setPlaceholderText("Selecciona varias ubicaciones")
                 self.setMinimumHeight(30)
 
@@ -562,14 +563,10 @@ class MainWindow(QMainWindow):
                     return
                 super().hidePopup()
 
-            def _toggle_option(self, index):
+            def _keep_popup_open(self, _index):
+                # El delegado de Qt alterna la casilla; solo evitamos que
+                # cierre el desplegable para permitir marcar varias ubicaciones.
                 self._keep_open = True
-                item = self._model.itemFromIndex(index)
-                if item is None:
-                    return
-                state = Qt.CheckState.Unchecked if item.checkState() == Qt.CheckState.Checked else Qt.CheckState.Checked
-                item.setCheckState(state)
-                self._refresh_text()
 
             def _refresh_text(self):
                 selected = [
