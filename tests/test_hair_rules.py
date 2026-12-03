@@ -70,7 +70,7 @@ def test_hair_fall_attributes_are_preserved_by_normalization():
         "Lado de caída (imagen)": "Derecha de la imagen",
         "Ubicación exacta de la caída": "Sobre el hombro derecho de la imagen",
     })
-    assert attrs["Dirección de la caída"] == "Suelto y cayendo hacia un lado"
+    assert attrs["Dirección de la caída"] == "Hacia la derecha de la imagen"
     assert "Disposición del cabello" not in attrs
     assert "Lado de caída (imagen)" not in attrs
     assert attrs["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
