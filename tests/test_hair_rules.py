@@ -58,8 +58,9 @@ def test_missing_bangs_and_layers_are_normalized_without_crashing():
 def test_hair_fall_fields_are_part_of_the_shared_attribute_schema():
     from motorlocal.core.hair_rules import FIELDS
 
-    assert "Disposición del cabello" in FIELDS
-    assert "Lado de caída (imagen)" in FIELDS
+    assert "Dirección de la caída" in FIELDS
+    assert "Disposición del cabello" not in FIELDS
+    assert "Lado de caída (imagen)" not in FIELDS
     assert "Ubicación exacta de la caída" in FIELDS
 
 
@@ -69,8 +70,9 @@ def test_hair_fall_attributes_are_preserved_by_normalization():
         "Lado de caída (imagen)": "Derecha de la imagen",
         "Ubicación exacta de la caída": "Sobre el hombro derecho de la imagen",
     })
-    assert attrs["Disposición del cabello"] == "Suelto y cayendo hacia un lado"
-    assert attrs["Lado de caída (imagen)"] == "Derecha de la imagen"
+    assert attrs["Dirección de la caída"] == "Hacia la derecha de la imagen"
+    assert "Disposición del cabello" not in attrs
+    assert "Lado de caída (imagen)" not in attrs
     assert attrs["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
 
 
@@ -101,13 +103,15 @@ def test_parting_is_independent_and_can_coexist_with_two_braids():
     assert attrs["Partición"] == "Raya central"
 
 
-def test_hair_fall_direction_depends_on_loose_hair_but_parting_does_not():
+def test_hair_fall_direction_is_available_for_any_hairstyle_but_parting_is_independent():
     from motorlocal.core.hair_rules import is_field_applicable
 
-    assert is_field_applicable("Disposición del cabello", {"Peinado": "Suelto"})
-    assert is_field_applicable("Lado de caída (imagen)", {"Peinado": "Ondas"})
-    assert not is_field_applicable("Disposición del cabello", {"Peinado": "Moño"})
-    assert not is_field_applicable("Ubicación exacta de la caída", {"Peinado": "Trenza"})
+    assert is_field_applicable("Dirección de la caída", {"Peinado": "Suelto"})
+    assert is_field_applicable("Dirección de la caída", {"Peinado": "Coleta"})
+    assert is_field_applicable("Dirección de la caída", {"Peinado": "Trenza"})
+    assert is_field_applicable("Dirección de la caída", {"Peinado": "Moño"})
+    assert is_field_applicable("Ubicación exacta de la caída", {"Peinado": "Trenza"})
+    assert not is_field_applicable("Dirección de la caída", {})
     assert is_field_applicable("Partición", {"Peinado": "Trenza"})
     assert is_field_applicable("Partición", {"Peinado": "Moño"})
 
