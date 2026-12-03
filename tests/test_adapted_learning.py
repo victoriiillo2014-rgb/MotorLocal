@@ -2,6 +2,8 @@ from motorlocal.core.adapted_learning import parse_adapted_response
 
 
 CATALOGS = {
+    "Color": ["Negro", "Castaño", "Fantasía"],
+    "Tono fantasía": ["Rosa pastel", "Azul eléctrico", "Verde neón"],
     "Textura": ["Liso", "Ligeramente ondulado", "Ondulado", "Rizado"],
     "Tipo de flequillo": ["Sin flequillo", "Recto", "Desfilado", "De cortina"],
     "Flequillo": ["Sin flequillo", "Con flequillo"],
@@ -30,3 +32,17 @@ def test_explicit_absence_removes_dependent_detail():
 def test_unrelated_words_do_not_mark_a_field():
     result = parse_adapted_response("La fotografía tiene un fondo recto", CATALOGS)
     assert result == {}
+
+
+def test_maps_fantasy_color_and_specific_tone():
+    result = parse_adapted_response(
+        "Color: Fantasía\nTono fantasía: Azul eléctrico", CATALOGS
+    )
+    assert result["Color"] == "Fantasía"
+    assert result["Tono fantasía"] == "Azul eléctrico"
+
+
+def test_tone_fantasy_alone_implies_fantasy_color():
+    result = parse_adapted_response("Tono fantasía: Rosa pastel", CATALOGS)
+    assert result["Color"] == "Fantasía"
+    assert result["Tono fantasía"] == "Rosa pastel"
