@@ -105,3 +105,40 @@ def test_unknown_prediction_is_never_saved_as_a_learning_label():
     assert service.save_learning_example(
         "exam-4", "exam-crop-4.png", entries
     ) is None
+
+def test_updating_existing_reference_preserves_its_id_and_feedback():
+    db, service = _service()
+    reference_id = service.save(
+        "photo-2", {"Color": "Castaño", "Textura": "Liso"},
+        "Notas originales", "old-mask.png", "old-crop.png",
+    )
+    service.save_exam_feedback("exam-5", "exam-crop.png", [{
+        "field_name": "Color",
+        "predicted_value": "Castaño",
+        "accepted_values": ["Castaño"],
+        "corrected_value": "Castaño",
+        "verdict": "correct",
+        "reference_id": reference_id,
+    }])
+
+    returned_id = service.update(
+        reference_id, {"Color": "Rubio", "Textura": "Ondulado"},
+        "Notas revisadas", "new-mask.png", "new-crop.png",
+    )
+
+    assert returned_id == reference_id
+    rows = db.execute("SELECT * FROM hair_references").fetchall()
+    assert len(rows) == 1
+    updated = rows[0]
+    assert updated["reference_id"] == reference_id
+    assert json.loads(updated["attributes_json"]) == {
+        "Color": "Rubio", "Textura": "Ondulado"
+    }
+    assert updated["notes"] == "Notas revisadas"
+    assert updated["mask_path"] == "new-mask.png"
+    assert updated["crop_path"] == "new-crop.png"
+    feedback = db.execute(
+        "SELECT reference_id FROM hair_exam_feedback"
+    ).fetchone()
+    assert feedback["reference_id"] == reference_id
+
