@@ -121,14 +121,26 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
     if not text:
         return result
 
+    VALUE_SYNONYMS = {
+        "ondulada": "Ondulado", "onduladas": "Ondulado", "ondas": "Ondulado",
+        "rizada": "Rizado", "rizadas": "Rizado",
+        "lisa": "Liso", "lisas": "Liso",
+    }
+
     def find_value(line: str, values: list[str]) -> str | None:
         folded = _fold(line)
         matches = []
         for value in values:
             candidate = _fold(value)
-            if candidate and re.search(r"(?<!\w)" + re.escape(candidate) + r"(?!\w)", folded):
+            if candidate and re.search(r"(?<!\\w)" + re.escape(candidate) + r"(?!\\w)", folded):
                 matches.append(value)
-        return max(matches, key=len) if matches else None
+        if matches:
+            return max(matches, key=len)
+        # Adjetivos naturales femeninos: «textura ondulada» -> «Ondulado».
+        for word, canonical in VALUE_SYNONYMS.items():
+            if canonical in values and re.search(r"(?<!\\w)" + re.escape(_fold(word)) + r"(?!\\w)", folded):
+                return canonical
+        return None
 
     for raw_line in text.splitlines():
         line = raw_line.strip().lstrip("-•* ").strip()
