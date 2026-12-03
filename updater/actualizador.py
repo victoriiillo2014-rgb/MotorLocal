@@ -9,12 +9,19 @@ REPO = "victoriiillo2014-rgb/MotorLocal"
 # El manifiesto y el ZIP se obtienen de la misma publicación distribution.
 MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
 APP_NAME = "MotorLocal.exe"
+UPDATER_DIR = "Actualizador"
+UPDATER_PREFIX = "Actualizador/"
 UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
+UPDATER_EXE = "MotorLocal-Actualizador.exe"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
 SKIP_SEARCH = {".git", "cambiador", "datos", "bibliotecavisual", "copiasseguridad", "__pycache__"}
-DEFAULT_STATE_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "Datos" / "Actualizador"
+if getattr(sys, "frozen", False):
+    _INSTALL_ROOT = Path(sys.executable).resolve().parent.parent
+else:
+    _INSTALL_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_STATE_DIR = _INSTALL_ROOT / "Datos" / "Actualizador"
 
 
 def safe_path(value):
@@ -64,58 +71,6 @@ def validate_manifest(manifest):
     return package, files
 
 
-def preserve_latest_zip(zip_path, state_dir, manifest):
-    """Keep the most recently verified distribution ZIP as a recoverable backup."""
-    backup_dir = Path(state_dir) / "CopiasZIP"
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    destination = backup_dir / "MotorLocal-Windows-ultimo.zip"
-    temporary = backup_dir / "MotorLocal-Windows-ultimo.zip.tmp"
-    shutil.copy2(zip_path, temporary)
-    os.replace(temporary, destination)
-    metadata = {
-        "commit": manifest.get("commit"),
-        "version": manifest.get("version"),
-        "sha256": manifest["package"]["sha256"],
-        "size": manifest["package"]["size"],
-        "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-    }
-    metadata_tmp = backup_dir / "informacion.json.tmp"
-    metadata_tmp.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(metadata_tmp, backup_dir / "informacion.json")
-    return destination
-
-
-def prepare_rolling_backup(state_dir):
-    """Create a fresh transaction backup without touching the last successful backup."""
-    work = Path(state_dir) / "respaldo-en-curso"
-    if work.exists():
-        shutil.rmtree(work)
-    work.mkdir(parents=True, exist_ok=True)
-    return work
-
-
-def publish_rolling_backup(work, state_dir):
-    """Promote the completed transaction backup, retaining only the previous successful copy."""
-    work = Path(work)
-    current = Path(state_dir) / "respaldo-anterior"
-    previous = Path(state_dir) / "respaldo-anterior-temporal"
-    if previous.exists():
-        shutil.rmtree(previous)
-    moved_current = False
-    if current.exists():
-        os.replace(current, previous)
-        moved_current = True
-    try:
-        os.replace(work, current)
-    except Exception:
-        if moved_current and previous.exists() and not current.exists():
-            os.replace(previous, current)
-        raise
-    if previous.exists():
-        shutil.rmtree(previous)
-    return current
-
-
 def download_verified(url, destination, expected_sha, expected_size, name):
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -142,13 +97,47 @@ def download_verified(url, destination, expected_sha, expected_size, name):
 
 
 def select_files_for_mode(files, mode):
+    updater_files = {name: item for name, item in files.items() if name.startswith(UPDATER_PREFIX)}
     if mode == "motor":
-        return {name: item for name, item in files.items() if name != UPDATER_REL}
+        return {name: item for name, item in files.items() if not name.startswith(UPDATER_PREFIX)}
     if mode == "updater":
-        if UPDATER_REL not in files:
+        if UPDATER_REL not in updater_files:
             raise RuntimeError("El ZIP no contiene el actualizador.")
-        return {UPDATER_REL: files[UPDATER_REL]}
+        return updater_files
     raise RuntimeError("Tipo de actualización no válido.")
+
+
+def extract_updater_package(archive_path, destination):
+    """Extract the portable updater folder after rejecting unsafe ZIP entries."""
+    destination = Path(destination)
+    stage = destination.parent / (destination.name + ".extract")
+    shutil.rmtree(stage, ignore_errors=True)
+    stage.mkdir(parents=True, exist_ok=True)
+    try:
+        with zipfile.ZipFile(archive_path, "r") as archive:
+            found = set()
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                rel = safe_path(info.filename).as_posix()
+                if not rel.startswith(UPDATER_PREFIX) or rel in found:
+                    raise RuntimeError("El ZIP portable contiene rutas duplicadas o fuera de Actualizador/.")
+                mode = (info.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise RuntimeError("El ZIP portable contiene un enlace simbólico no permitido.")
+                found.add(rel)
+                target = stage / Path(*PurePosixPath(rel).parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(info) as source, target.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+        updater_dir = stage / UPDATER_DIR
+        if not (updater_dir / UPDATER_EXE).is_file() or not (updater_dir / "_internal").is_dir():
+            raise RuntimeError("El paquete portable no contiene el EXE y la carpeta _internal.")
+        shutil.rmtree(destination, ignore_errors=True)
+        os.replace(updater_dir, destination)
+        return destination
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 def extract_verified_package(archive_path, stage, files):
@@ -329,95 +318,97 @@ class Updater:
         event.wait()
         return answer['yes']
 
-    def handoff_updater_replacement(self, staged_exe, root_folder, resume_mode="motor"):
-        """Replace the running one-file updater through a hidden PowerShell handoff.
-
-        The helper waits for this process to exit, swaps only the updater EXE,
-        starts the replacement, and restores the previous EXE if startup fails.
-        MotorLocal's shared _internal directory and all user data stay untouched.
-        """
+    def handoff_updater_replacement(self, staged_dir, root_folder, resume_mode="motor"):
+        """Replace the complete portable updater folder like CambiadorChroma."""
         import base64
 
-        current = Path(sys.executable).resolve()
-        replacement = current.with_name(current.stem + ".nuevo.exe")
-        backup = current.with_name(current.stem + ".anterior.exe")
+        current_dir = Path(sys.executable).resolve().parent
+        current_exe = current_dir / UPDATER_EXE
+        if not current_exe.is_file() or not (current_dir / "_internal").is_dir():
+            raise RuntimeError(
+                "El actualizador aún no está instalado en formato portable. "
+                "Instala una vez la carpeta Actualizador completa y vuelve a abrirlo."
+            )
+        replacement_dir = current_dir.with_name(current_dir.name + ".new")
+        backup_dir = current_dir.with_name(current_dir.name + ".old")
         helper_path = None
         try:
-            # Remove leftovers from an interrupted previous attempt; never keep
-            # a growing collection of updater versions beside the real EXE.
-            replacement.unlink(missing_ok=True)
-            shutil.copy2(staged_exe, replacement)
-            if digest(replacement) != digest(staged_exe):
-                raise RuntimeError("La copia temporal del actualizador no supera la verificación SHA-256.")
+            shutil.rmtree(replacement_dir, ignore_errors=True)
+            shutil.copytree(staged_dir, replacement_dir)
+            new_exe = replacement_dir / UPDATER_EXE
+            if not new_exe.is_file() or not (replacement_dir / "_internal").is_dir():
+                raise RuntimeError("La carpeta nueva del actualizador está incompleta.")
 
             def encoded(value):
                 return base64.b64encode(str(value).encode("utf-8")).decode("ascii")
 
             resume_flag = "--resume-updater" if resume_mode == "updater" else "--resume-update"
             values = {
-                "TARGET_B64": encoded(current),
-                "SOURCE_B64": encoded(replacement),
-                "BACKUP_B64": encoded(backup),
+                "CURRENT_B64": encoded(current_dir),
+                "NEW_B64": encoded(replacement_dir),
+                "BACKUP_B64": encoded(backup_dir),
                 "ROOT_B64": encoded(Path(root_folder).resolve()),
                 "PID_VALUE": str(os.getpid()),
                 "RESUME_FLAG": resume_flag,
+                "UPDATER_EXE": UPDATER_EXE,
             }
             script = r"""
 $ErrorActionPreference = 'Stop'
 function Decode-Path([string]$value) {
     return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($value))
 }
-$target = Decode-Path 'TARGET_B64'
-$source = Decode-Path 'SOURCE_B64'
-$backup = Decode-Path 'BACKUP_B64'
+$currentDir = Decode-Path 'CURRENT_B64'
+$newDir = Decode-Path 'NEW_B64'
+$backupDir = Decode-Path 'BACKUP_B64'
 $root = Decode-Path 'ROOT_B64'
 $pidToWait = [int]PID_VALUE
 $resumeFlag = 'RESUME_FLAG'
+$exeName = 'UPDATER_EXE'
 $newProcess = $null
 while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {
     Start-Sleep -Milliseconds 400
 }
 try {
-    if (Test-Path -LiteralPath $backup) {
-        Remove-Item -LiteralPath $backup -Force
+    if (Test-Path -LiteralPath $backupDir) {
+        Remove-Item -LiteralPath $backupDir -Recurse -Force
     }
-    Move-Item -LiteralPath $target -Destination $backup
-    Move-Item -LiteralPath $source -Destination $target
+    Move-Item -LiteralPath $currentDir -Destination $backupDir
+    Move-Item -LiteralPath $newDir -Destination $currentDir
+    $exe = Join-Path $currentDir $exeName
     $argumentLine = $resumeFlag + ' --root "' + $root + '"'
-    $newProcess = Start-Process -FilePath $target -ArgumentList $argumentLine -PassThru
+    $newProcess = Start-Process -FilePath $exe -ArgumentList $argumentLine -PassThru
     Start-Sleep -Seconds 4
     if (-not $newProcess -or $newProcess.HasExited) {
         throw 'La nueva versión del actualizador no ha conseguido arrancar.'
     }
-    Remove-Item -LiteralPath $backup -Force
+    Remove-Item -LiteralPath $backupDir -Recurse -Force
 } catch {
     if ($newProcess -and -not $newProcess.HasExited) {
         Stop-Process -Id $newProcess.Id -Force -ErrorAction SilentlyContinue
     }
-    # Only remove the target when the old executable was safely moved aside.
-    # If the first rename failed, leave the original executable untouched.
-    if (Test-Path -LiteralPath $backup) {
-        if (Test-Path -LiteralPath $target) {
-            Remove-Item -LiteralPath $target -Force
+    if (Test-Path -LiteralPath $backupDir) {
+        if (Test-Path -LiteralPath $currentDir) {
+            Remove-Item -LiteralPath $currentDir -Recurse -Force
         }
-        Move-Item -LiteralPath $backup -Destination $target
+        Move-Item -LiteralPath $backupDir -Destination $currentDir
         try {
+            $oldExe = Join-Path $currentDir $exeName
             $argumentLine = $resumeFlag + ' --root "' + $root + '"'
-            Start-Process -FilePath $target -ArgumentList $argumentLine
+            Start-Process -FilePath $oldExe -ArgumentList $argumentLine
         } catch {}
     }
     try {
         Add-Type -AssemblyName System.Windows.Forms
         [System.Windows.Forms.MessageBox]::Show(
-            ('No se pudo renovar el actualizador. Se ha intentado restaurar la versión anterior.' + [Environment]::NewLine + $_.Exception.Message),
+            ('No se pudo renovar el actualizador. Se ha intentado restaurar la carpeta anterior.' + [Environment]::NewLine + $_.Exception.Message),
             'MotorLocal · Actualizador',
             [System.Windows.Forms.MessageBoxButtons]::OK,
             [System.Windows.Forms.MessageBoxIcon]::Error
         ) | Out-Null
     } catch {}
 } finally {
-    if (Test-Path -LiteralPath $source) {
-        Remove-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $newDir) {
+        Remove-Item -LiteralPath $newDir -Recurse -Force -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $PSCommandPath) {
         Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
@@ -432,27 +423,22 @@ try {
             ) as helper:
                 helper.write(script)
                 helper_path = Path(helper.name)
-
             flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
             subprocess.Popen(
-                [
-                    "powershell.exe", "-NoProfile", "-NonInteractive",
-                    "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-                    "-File", str(helper_path),
-                ],
-                cwd=str(current.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                close_fds=True,
-                creationflags=flags,
+                ["powershell.exe", "-NoProfile", "-NonInteractive",
+                 "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                 "-File", str(helper_path)],
+                cwd=str(current_dir.parent),
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, close_fds=True, creationflags=flags,
             )
             self.root.after(300, self.root.destroy)
         except Exception:
-            replacement.unlink(missing_ok=True)
+            shutil.rmtree(replacement_dir, ignore_errors=True)
             if helper_path is not None:
                 helper_path.unlink(missing_ok=True)
             raise
+
     def ui(self, percent, status):
         def apply():
             self.progress.set(max(0, min(100, percent))); self.percent.set(f"{int(percent)} %"); self.status.set(status)
@@ -463,109 +449,166 @@ try {
         state_dir = target / "Datos" / "Actualizador"
         installed_manifest = state_dir / "install-manifest.json"
         stage_root = Path(tempfile.mkdtemp(prefix="motorlocal-update-"))
-        backup = state_dir / "respaldo-anterior"
-        backup_work = None
+        backup_work = stage_root / "respaldo-en-curso"
         applied, removed = [], []
-        old_manifest_exists = installed_manifest.is_file()
+        old_manifest = installed_manifest.read_bytes() if installed_manifest.is_file() else None
         try:
             self.ui(3, "Consultando la versión publicada…")
-            req = urllib.request.Request(MANIFEST_URL, headers={"User-Agent": "MotorLocal-Updater", "Cache-Control": "no-cache, no-store"})
+            req = urllib.request.Request(
+                MANIFEST_URL,
+                headers={"User-Agent": "MotorLocal-Updater",
+                         "Cache-Control": "no-cache, no-store", "Pragma": "no-cache"},
+            )
             with urllib.request.urlopen(req, timeout=40) as response:
                 manifest = json.loads(response.read().decode("utf-8-sig"))
             package, files = validate_manifest(manifest)
+
+            if mode == "updater":
+                updater_meta = manifest.get("updater")
+                if not isinstance(updater_meta, dict):
+                    raise RuntimeError("El manifiesto no contiene el paquete portable del actualizador.")
+                updater_url = updater_meta.get("url")
+                updater_sha = updater_meta.get("sha256")
+                updater_size = updater_meta.get("size")
+                updater_commit = updater_meta.get("commit")
+                if (not isinstance(updater_url, str) or not updater_url.startswith("https://")
+                        or not isinstance(updater_sha, str) or len(updater_sha) != 64
+                        or not isinstance(updater_size, int) or updater_size <= 0
+                        or not isinstance(updater_commit, str) or not updater_commit):
+                    raise RuntimeError("Los datos del paquete portable del actualizador no son válidos.")
+                if updater_commit == UPDATER_BUILD:
+                    self.ui(100, "El actualizador ya está en su última versión.")
+                    self.root.after(0, lambda: messagebox.showinfo(
+                        "Actualizador al día",
+                        "El actualizador ya está actualizado. MotorLocal no se ha modificado.",
+                    ))
+                    return
+                if not self.ask_updater_replacement():
+                    self.ui(0, "Renovación del actualizador cancelada.")
+                    return
+                updater_zip = stage_root / "MotorLocal-Actualizador-portable.zip"
+                self.ui(15, "Descargando el paquete portable del actualizador…")
+                download_verified(updater_url, updater_zip, updater_sha.lower(),
+                                  updater_size, "paquete portable del actualizador")
+                extracted = stage_root / "extraido"
+                extracted.mkdir()
+                staged_dir = extract_updater_package(updater_zip, extracted / UPDATER_DIR)
+                self.ui(80, "Preparando la sustitución de la carpeta del actualizador…")
+                self.handoff_updater_replacement(staged_dir, self.root_folder.get(), resume_mode="updater")
+                return
+
+            if mode != "motor":
+                raise RuntimeError("Tipo de actualización no válido.")
             zip_path = stage_root / "MotorLocal-Windows.zip"
-            self.ui(10, "Descargando paquete ZIP completo…")
-            download_verified(package["url"], zip_path, package["sha256"].lower(), package["size"], "paquete ZIP")
-            stage = stage_root / "contenido"; stage.mkdir()
+            self.ui(10, "Descargando paquete ZIP de MotorLocal…")
+            download_verified(package["url"], zip_path, package["sha256"].lower(),
+                              package["size"], "paquete ZIP")
+            stage = stage_root / "contenido"
+            stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
-            updater_item = files.get(UPDATER_REL)
-            if mode == "updater":
-                if not getattr(sys, "frozen", False):
-                    raise RuntimeError("Para sustituir el actualizador debes ejecutar su archivo EXE.")
-                if not updater_item:
-                    raise RuntimeError("El ZIP no contiene el actualizador.")
-                staged_updater = stage / updater_item[0]
-                current_updater = Path(sys.executable).resolve()
-                if digest(staged_updater) == digest(current_updater):
-                    self.ui(100, "El actualizador ya está en su última versión.")
-                    self.root.after(0, lambda: messagebox.showinfo("Actualizador al día", "El actualizador ya está actualizado. MotorLocal no se ha modificado."))
-                    return
-                self.ui(70, "Preparando la sustitución exclusiva del actualizador…")
-                self.handoff_updater_replacement(staged_updater, self.root_folder.get(), resume_mode="updater")
-                return
-            selected_files = select_files_for_mode(files, mode)
+            selected_files = select_files_for_mode(files, "motor")
             state_dir.mkdir(parents=True, exist_ok=True)
-            zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
             try:
                 previous = json.loads(installed_manifest.read_text(encoding="utf-8")).get("files", {})
             except Exception:
                 pass
-            changed = [name for name, (rel, sha, size) in selected_files.items() if not (target / rel).is_file() or digest(target / rel) != sha]
+            changed = [
+                name for name, (rel, sha, size) in selected_files.items()
+                if not (target / rel).is_file() or digest(target / rel) != sha
+            ]
             for name, old_sha in previous.items():
                 if name not in files:
-                    rel = safe_path(name); local = target / rel
+                    rel = safe_path(name)
+                    local = target / rel
                     if local.is_file() and digest(local) == old_sha:
                         removed.append((name, local))
             if not changed and not removed:
                 self.ui(100, "MotorLocal ya está actualizado.")
-                self.root.after(0, lambda: messagebox.showinfo("MotorLocal actualizado", f"No hay archivos nuevos ni modificados.\n\nÚltimo ZIP verificado guardado en:\n{zip_backup}"))
+                self.root.after(0, lambda: messagebox.showinfo(
+                    "MotorLocal actualizado",
+                    "No hay archivos nuevos ni modificados. No se han creado copias adicionales.",
+                ))
                 return
-            state_dir.mkdir(parents=True, exist_ok=True)
-            backup_work = prepare_rolling_backup(state_dir)
+
+            backup_work.mkdir(parents=True, exist_ok=True)
             for name in changed:
-                rel = selected_files[name][0]; local = target / rel
+                rel = selected_files[name][0]
+                local = target / rel
                 if local.is_file():
-                    saved = backup_work / rel; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
+                    saved = backup_work / rel
+                    saved.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(local, saved)
             for name, local in removed:
-                saved = backup_work / "eliminados" / name; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
-            if old_manifest_exists:
-                shutil.copy2(installed_manifest, backup_work / "install-manifest.json")
+                saved = backup_work / "eliminados" / name
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(local, saved)
+            if old_manifest is not None:
+                (backup_work / "install-manifest.json").write_bytes(old_manifest)
+
             self.ui(65, "Todos los archivos están verificados. Cerrando MotorLocal…")
             try:
-                subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"], capture_output=True, timeout=20)
+                subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"],
+                               capture_output=True, timeout=20)
             except Exception:
                 pass
             time.sleep(1)
             total = len(changed) + len(removed)
             for index, name in enumerate(changed, 1):
-                rel = selected_files[name][0]; local = target / rel
+                rel = selected_files[name][0]
+                local = target / rel
                 local.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(stage / rel, local); applied.append(local)
-                self.ui(65 + index / max(total, 1) * 32, f"Instalando archivos verificados: {index}/{total}")
+                os.replace(stage / rel, local)
+                applied.append(local)
+                self.ui(65 + index / max(total, 1) * 32,
+                        f"Instalando archivos verificados: {index}/{total}")
             for name, local in removed:
                 local.unlink(missing_ok=True)
-            record = {"commit": manifest.get("commit"), "version": manifest.get("version"), "files": {name: sha for name, (_, sha, _) in files.items()}}
+
+            record = {
+                "commit": manifest.get("commit"),
+                "version": manifest.get("version"),
+                "files": {name: sha for name, (_, sha, _) in files.items()},
+            }
             temp_manifest = state_dir / "install-manifest.tmp"
             temp_manifest.write_text(json.dumps(record, indent=2), encoding="utf-8")
             os.replace(temp_manifest, installed_manifest)
-            backup = publish_rolling_backup(backup_work, state_dir)
-            backup_work = None
             self.ui(100, "Actualización completada correctamente.")
-            msg = f"Archivos de MotorLocal instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nZIP completo guardado:\n{zip_backup}\n\nCopia de seguridad de archivos sustituidos:\n{backup}\n\nEl actualizador, tus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
+            msg = (
+                f"Archivos de MotorLocal instalados o actualizados: {len(changed)}\n"
+                f"Archivos antiguos retirados: {len(removed)}\n\n"
+                "La actualización se ha completado. Los archivos temporales y la copia "
+                "de seguridad de esta operación se eliminarán automáticamente.\n\n"
+                "El actualizador, tus fotografías, referencias, bases de datos y el Cambiador "
+                "permanecen intactos."
+            )
             self.root.after(0, lambda: messagebox.showinfo("Actualización terminada", msg))
         except Exception as exc:
             for local in reversed(applied):
-                saved = backup_work / local.relative_to(target) if backup_work else backup / local.relative_to(target)
+                saved = backup_work / local.relative_to(target)
                 if saved.is_file():
-                    local.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(saved, local)
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(saved, local)
                 else:
                     local.unlink(missing_ok=True)
             for name, local in removed:
-                saved = backup_work / "eliminados" / name if backup_work else backup / "eliminados" / name
+                saved = backup_work / "eliminados" / name
                 if saved.is_file():
-                    local.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(saved, local)
-            saved_manifest = backup_work / "install-manifest.json" if backup_work else backup / "install-manifest.json"
+                    local.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(saved, local)
+            saved_manifest = backup_work / "install-manifest.json"
             if saved_manifest.is_file():
+                state_dir.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(saved_manifest, installed_manifest)
-            elif not old_manifest_exists:
+            elif old_manifest is None:
                 installed_manifest.unlink(missing_ok=True)
             self.ui(0, "La actualización se ha cancelado. Se ha restaurado lo que pudo modificarse.")
-            self.root.after(0, lambda error=str(exc): messagebox.showerror("No se pudo actualizar", error + "\n\nNo se instalarán archivos sin verificar."))
+            self.root.after(0, lambda error=str(exc): messagebox.showerror(
+                "No se pudo actualizar",
+                error + "\n\nNo se instalarán archivos sin verificar.",
+            ))
         finally:
-            if backup_work and backup_work.exists():
-                shutil.rmtree(backup_work, ignore_errors=True)
             shutil.rmtree(stage_root, ignore_errors=True)
             self.root.after(0, lambda: [button.configure(state="normal") for button in self.action_buttons])
 
