@@ -51,8 +51,8 @@ def test_tone_fantasy_alone_implies_fantasy_color():
 
 def test_parses_hair_fall_direction_and_exact_location_as_free_text():
     result = parse_adapted_response(
-        "Disposición del cabello: Suelto y cayendo hacia un lado\\n"
-        "Lado de caída (imagen): Derecha de la imagen\\n"
+        "Disposición del cabello: Suelto y cayendo hacia un lado\n"
+        "Lado de caída (imagen): Derecha de la imagen\n"
         "Ubicación exacta de la caída: Sobre el hombro derecho de la imagen",
         CATALOGS,
     )
@@ -63,8 +63,8 @@ def test_parses_hair_fall_direction_and_exact_location_as_free_text():
 
 def test_custom_hair_fall_fields_ignore_non_determinable_values():
     result = parse_adapted_response(
-        "Disposición del cabello: No determinable\\n"
-        "Lado de caída (imagen): No determinable\\n"
+        "Disposición del cabello: No determinable\n"
+        "Lado de caída (imagen): No determinable\n"
         "Ubicación exacta de la caída: No determinable",
         CATALOGS,
     )
