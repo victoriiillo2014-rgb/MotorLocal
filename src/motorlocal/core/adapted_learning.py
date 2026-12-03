@@ -201,8 +201,13 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
                 if custom_field == "Dirección de la caída":
                     # La disposición antigua suele aportar más detalle que el
                     # simple lado. No permitir que una línea posterior lo degrade.
+                    has_specific_direction = any(
+                        token in _fold(custom_value)
+                        for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "delante", "adelante")
+                    )
                     priority = 3 if field_key == "direccion de la caida" else (
-                        2 if field_key in {"disposicion del cabello", "caida del cabello"} else 1
+                        2 if field_key in {"disposicion del cabello", "caida del cabello"}
+                        and has_specific_direction else 1
                     )
                     previous_priority = result.get("_prioridad_direccion_caida", 0)
                     if priority >= previous_priority:
