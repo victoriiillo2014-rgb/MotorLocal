@@ -134,3 +134,28 @@ def test_fantasy_tone_field_only_appears_for_fantasy_color():
     assert is_field_applicable("Tono fantasía", {"Color": "Fantasia"})
     assert not is_field_applicable("Tono fantasía", {"Color": "Castaño oscuro"})
     assert not is_field_applicable("Tono fantasía", {})
+
+
+
+def test_fantasy_combination_shows_predominant_color_only_when_combined():
+    assert is_field_applicable(
+        "Color predominante",
+        {"Color": "Fantasía", "Tono fantasía": "Combinación de varios tonos"},
+    )
+    assert not is_field_applicable(
+        "Color predominante",
+        {"Color": "Fantasía", "Tono fantasía": "Azul eléctrico"},
+    )
+    assert is_field_applicable(
+        "Tono fantasía", {"Color": "Fantasía"}
+    )
+
+
+def test_highlight_color_fields_depend_on_mechas_and_tones():
+    assert is_field_applicable("Tonos de las mechas", {"Color": "Mechas"})
+    assert not is_field_applicable("Tonos de las mechas", {"Color": "Castaño"})
+    assert not is_field_applicable("Color predominante", {"Color": "Mechas"})
+    assert is_field_applicable(
+        "Color predominante",
+        {"Color": "Mechas", "Tonos de las mechas": "Rubio miel; Cobrizo"},
+    )
