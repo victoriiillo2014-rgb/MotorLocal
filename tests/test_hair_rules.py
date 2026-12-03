@@ -99,3 +99,14 @@ def test_parting_is_independent_and_can_coexist_with_two_braids():
     assert attrs["Peinado"] == "Trenza"
     assert attrs["Trenza"] == "Doble"
     assert attrs["Partición"] == "Raya central"
+
+
+def test_hair_fall_direction_depends_on_loose_hair_but_parting_does_not():
+    from motorlocal.core.hair_rules import is_field_applicable
+
+    assert is_field_applicable("Disposición del cabello", {"Peinado": "Suelto"})
+    assert is_field_applicable("Lado de caída (imagen)", {"Peinado": "Ondas"})
+    assert not is_field_applicable("Disposición del cabello", {"Peinado": "Moño"})
+    assert not is_field_applicable("Ubicación exacta de la caída", {"Peinado": "Trenza"})
+    assert is_field_applicable("Partición", {"Peinado": "Trenza"})
+    assert is_field_applicable("Partición", {"Peinado": "Moño"})
