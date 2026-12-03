@@ -214,3 +214,36 @@ def test_unknown_update_mode_is_rejected():
 
     with pytest.raises(RuntimeError, match="no válido"):
         select_files_for_mode({}, "everything")
+
+
+
+def test_preserve_latest_zip_keeps_only_one_verified_motorlocal_copy(tmp_path):
+    import json
+    from updater.actualizador import preserve_latest_zip
+
+    app_dir = tmp_path / "Instalacion"
+    (app_dir / "Datos" / "Actualizador" / "CopiasZIP").mkdir(parents=True)
+    backup = app_dir / "Datos" / "Actualizador" / "CopiasZIP"
+    (backup / "MotorLocal-Actualizacion-20261201.zip").write_bytes(b"old1")
+    (backup / "MotorLocal-Actualizacion-20261202.zip").write_bytes(b"old2")
+    source = tmp_path / "MotorLocal-Windows.zip"
+    source.write_bytes(b"verified-current")
+    package = {
+        "commit": "abc123",
+        "version": "0.1.0",
+        "package": {
+            "sha256": sha(b"verified-current"),
+            "size": len(b"verified-current"),
+        },
+    }
+
+    saved = preserve_latest_zip(source, app_dir, package)
+
+    assert saved.name == "MotorLocal-Actualizacion-ultimo.zip"
+    assert saved.read_bytes() == b"verified-current"
+    assert sorted(p.name for p in backup.glob("MotorLocal-Actualizacion-*.zip")) == [
+        "MotorLocal-Actualizacion-ultimo.zip"
+    ]
+    metadata = json.loads((backup / "informacion-motorlocal.json").read_text(encoding="utf-8"))
+    assert metadata["commit"] == "abc123"
+    assert metadata["sha256"] == sha(b"verified-current")
