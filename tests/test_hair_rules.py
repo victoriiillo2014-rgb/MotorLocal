@@ -159,3 +159,25 @@ def test_highlight_color_fields_depend_on_mechas_and_tones():
         "Color predominante",
         {"Color": "Mechas", "Tonos de las mechas": "Rubio miel; Cobrizo"},
     )
+
+
+
+def test_color_normalization_discards_inapplicable_mecha_and_predominant_details():
+    attrs = normalize_attributes({
+        "Color": "Castaño",
+        "Tono fantasía": "Combinación de varios tonos",
+        "Tonos de las mechas": "Rubio miel; Cobrizo",
+        "Color predominante": "Rubio miel",
+    })
+    assert attrs == {"Color": "Castaño"}
+
+
+def test_color_normalization_keeps_applicable_mecha_details():
+    attrs = normalize_attributes({
+        "Color": "Mechas",
+        "Tonos de las mechas": "Rubio miel; Cobrizo",
+        "Color predominante": "Rubio miel",
+    })
+    assert attrs["Color"] == "Mechas"
+    assert attrs["Tonos de las mechas"] == "Rubio miel; Cobrizo"
+    assert attrs["Color predominante"] == "Rubio miel"
