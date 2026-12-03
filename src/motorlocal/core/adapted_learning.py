@@ -106,6 +106,7 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Elige entre «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen», «Hacia ambos lados», "
         "«Hacia atrás (por detrás)» o «Hacia delante (tapando parte del rostro)». "
         "Si hay una caída mixta o más compleja, descríbela brevemente en esa misma línea. Si no se distingue, escribe «No determinable». "
+        "Los valores de dirección incluyen «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen» y «Hacia ambos lados». "
         "No generes campos separados de disposición y lado: la dirección se registra una sola vez. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
         "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
