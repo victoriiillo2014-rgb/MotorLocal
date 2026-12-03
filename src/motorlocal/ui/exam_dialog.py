@@ -79,6 +79,22 @@ CATALOG_FILES = {
 }
 
 
+
+
+def _side_value_matches(predicted: str, option: str) -> bool:
+    """Comprueba si la predicción ya contiene una de las opciones de lado."""
+    return predicted.strip().casefold() == option.casefold()
+
+
+def _keep_one_side_choice(group, current, checked: bool):
+    """Las tres opciones de lado son excluyentes entre sí."""
+    if checked:
+        for _label, other in group:
+            if other is not current and other.isChecked():
+                other.blockSignals(True)
+                other.setChecked(False)
+                other.blockSignals(False)
+
 class ExamResultDialog(QDialog):
     def __init__(
         self, image_path: str, result: str, parent=None,
@@ -189,6 +205,10 @@ class ExamResultDialog(QDialog):
             except Exception:
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
+        # Opciones explícitas para revisar y corregir hacia qué lado cae el pelo.
+        catalogs["Lado de caída (imagen)"] = [
+            "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+        ]
         volume_catalog = load_catalog(catalog_dir / "volumen_y_acabados.json")
         volume_labels = [item["label"] for item in volume_catalog["items"]]
         catalogs["Volumen"] = [v for v in volume_labels if v in {"Bajo", "Medio", "Alto", "Muy alto"}]
@@ -210,7 +230,28 @@ class ExamResultDialog(QDialog):
             values_layout.setContentsMargins(4, 2, 4, 2)
             tokens = split_predicted_values(predicted)
             checks = []
-            if tokens and predicted.casefold() not in {
+            side_choices = [
+                "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+            ] if field == "Lado de caída (imagen)" else []
+            if side_choices:
+                # Estas casillas aparecen aunque Google no haya podido determinar
+                # el lado, para que la persona pueda completar el dato manualmente.
+                for token in side_choices:
+                    check = QCheckBox(token)
+                    check.setChecked(_side_value_matches(predicted, token))
+                    checks.append((token, check))
+                    values_layout.addWidget(check)
+                for token, check in checks:
+                    check.toggled.connect(
+                        lambda checked, current=check, group=checks:
+                        _keep_one_side_choice(group, current, checked)
+                    )
+                    check.toggled.connect(
+                        lambda checked, value=token, field_name=field:
+                        self._side_choice_changed(field_name, value, checked)
+                    )
+                values_layout.addStretch(1)
+            elif tokens and predicted.casefold() not in {
                 "no identificado", "no especificado", "no especificada"
             }:
                 for token in tokens:
@@ -244,10 +285,11 @@ class ExamResultDialog(QDialog):
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
                     check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
-                    if label == "Incorrecto":
-                        check.setChecked(False)
-                    elif label == "Correcto":
-                        check.setChecked(True)
+                    if field_name != "Lado de caída (imagen)":
+                        if label == "Incorrecto":
+                            check.setChecked(False)
+                        elif label == "Correcto":
+                            check.setChecked(True)
                 # El selector permanece disponible en todo momento.
                 if label == "Correcto":
                     self.correction_boxes[field_name].setCurrentIndex(0)
@@ -301,6 +343,12 @@ class ExamResultDialog(QDialog):
         center_dialog_on_parent(self, parent)
         # El resultado del examen se abre maximizado para que no se oculten columnas.
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
+
+    def _side_choice_changed(self, field_name: str, value: str, checked: bool):
+        """Guarda la elección manual del lado como una corrección del examen."""
+        if checked:
+            self.correction_boxes[field_name].setCurrentText(value)
+            self.status_boxes[field_name].setCurrentText("Incorrecto")
 
     def _set_all_status(self, label: str):
         """Aplica un veredicto a todos los campos; cada uno sigue siendo editable."""
