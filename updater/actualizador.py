@@ -13,6 +13,7 @@ UPDATER_DIR = "Actualizador"
 UPDATER_PREFIX = "Actualizador/"
 UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
+UPDATER_VERSION = "0.2.0"
 UPDATER_EXE = "MotorLocal-Actualizador.exe"
 PRESERVE_ROOTS = {"datos", "data", "basedatos", "bibliotecavisual", "copiasseguridad", "configuracion", "logs", "backups"}
 PRESERVE_FILES = {"motor_central.db", "pelo.db"}
