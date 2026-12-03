@@ -19,7 +19,7 @@ def test_maps_two_word_pair_to_its_category():
     assert result["Flequillo"] == "Con flequillo"
     assert result["Tipo de flequillo"] == "Recto"
     assert result["Textura"] == "Ondulado"
-    assert result["Peinado"] == "Recogido"
+    assert result["Peinado"] == "Coleta"
     assert result["Coleta"] == "Alta"
 
 
@@ -80,3 +80,47 @@ def test_google_prompt_explains_image_relative_left_and_right():
     assert "no a la anatomía de la persona" in prompt
     assert "Ubicación exacta de la caída" in prompt
     assert "Partición" in prompt
+
+
+def test_imports_google_hair_fall_fields_with_full_location_text():
+    result = parse_adapted_response(
+        "Color: Castaño medio\n"
+        "Longitud: Largo\n"
+        "Textura: Liso\n"
+        "Disposición del cabello: Suelto hacia la izquierda de la imagen\n"
+        "Lado de caída (imagen): Izquierda de la imagen\n"
+        "Ubicación exacta de la caída: La sección principal cae hacia delante "
+        "sobre el hombro izquierdo de la imagen llegando por debajo del pecho, "
+        "mientras que el resto cae hacia atrás por la espalda hasta media espalda",
+        {
+            **CATALOGS,
+            "Color": ["Castaño medio"],
+            "Longitud": ["Largo"],
+            "Disposición del cabello": [
+                "Suelto hacia la izquierda de la imagen",
+                "Suelto hacia la derecha de la imagen",
+                "Suelto hacia ambos lados",
+                "Suelto hacia atrás (por detrás)",
+                "Caída hacia delante (tapando parte del rostro)",
+            ],
+            "Lado de caída (imagen)": [
+                "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados"
+            ],
+        },
+    )
+    assert result["Disposición del cabello"] == "Suelto hacia la izquierda de la imagen"
+    assert result["Lado de caída (imagen)"] == "Izquierda de la imagen"
+    assert result["Ubicación exacta de la caída"] == (
+        "La sección principal cae hacia delante sobre el hombro izquierdo de la imagen "
+        "llegando por debajo del pecho, mientras que el resto cae hacia atrás por la "
+        "espalda hasta media espalda"
+    )
+
+
+def test_google_prompt_keeps_parting_independent_of_hairstyle():
+    from motorlocal.core.adapted_learning import build_adapted_prompt
+
+    prompt = build_adapted_prompt(CATALOGS)
+    assert "puede aparecer con casi cualquier peinado" in prompt
+    assert "también con coletas, moños o dos trenzas" in prompt
+    assert "Si el pelo es «Suelto», no rellenes los detalles" in prompt

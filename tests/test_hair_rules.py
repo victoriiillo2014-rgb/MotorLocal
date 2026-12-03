@@ -27,8 +27,8 @@ def test_hairstyle_specific_fields_follow_general_hairstyle():
     assert is_field_applicable("Coleta", {"Peinado": "Coleta"})
     assert not is_field_applicable("Coleta", {"Peinado": "Suelto"})
     attrs = normalize_attributes({"Peinado": "Coleta alta"})
-    assert attrs["Coleta"] == "Coleta alta"
-    assert attrs["Peinado"] == "Recogido"
+    assert attrs["Coleta"] == "Alta"
+    assert attrs["Peinado"] == "Coleta"
 
 
 def test_incompatible_detail_options_are_filtered():
@@ -72,3 +72,54 @@ def test_hair_fall_attributes_are_preserved_by_normalization():
     assert attrs["Disposición del cabello"] == "Suelto y cayendo hacia un lado"
     assert attrs["Lado de caída (imagen)"] == "Derecha de la imagen"
     assert attrs["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
+
+
+def test_hairstyle_detail_fields_follow_selected_parent_without_duplicates():
+    from motorlocal.core.hair_rules import is_field_applicable, normalize_attributes
+
+    assert is_field_applicable("Coleta", {"Peinado": "Coleta"})
+    assert is_field_applicable("Trenza", {"Peinado": "Trenza"})
+    assert is_field_applicable("Moño", {"Peinado": "Moño"})
+    assert not is_field_applicable("Moño", {"Peinado": "Suelto"})
+    assert not is_field_applicable("Coleta", {"Peinado": "Suelto"})
+    assert not is_field_applicable("Trenza", {"Peinado": "Suelto"})
+
+    old_coleta = normalize_attributes({"Peinado": "Coleta alta"})
+    assert old_coleta == {"Peinado": "Coleta", "Coleta": "Alta"}
+    old_mono = normalize_attributes({"Peinado": "Moño bajo"})
+    assert old_mono == {"Peinado": "Moño", "Moño": "Bajo"}
+
+
+def test_parting_is_independent_and_can_coexist_with_two_braids():
+    attrs = normalize_attributes({
+        "Peinado": "Trenza",
+        "Trenza": "Doble",
+        "Partición": "Raya central",
+    })
+    assert attrs["Peinado"] == "Trenza"
+    assert attrs["Trenza"] == "Doble"
+    assert attrs["Partición"] == "Raya central"
+
+
+def test_hair_fall_direction_depends_on_loose_hair_but_parting_does_not():
+    from motorlocal.core.hair_rules import is_field_applicable
+
+    assert is_field_applicable("Disposición del cabello", {"Peinado": "Suelto"})
+    assert is_field_applicable("Lado de caída (imagen)", {"Peinado": "Ondas"})
+    assert not is_field_applicable("Disposición del cabello", {"Peinado": "Moño"})
+    assert not is_field_applicable("Ubicación exacta de la caída", {"Peinado": "Trenza"})
+    assert is_field_applicable("Partición", {"Peinado": "Trenza"})
+    assert is_field_applicable("Partición", {"Peinado": "Moño"})
+
+
+def test_general_updo_can_retain_a_detected_braid_detail():
+    from motorlocal.core.hair_rules import is_field_applicable, normalize_attributes
+
+    attrs = normalize_attributes({
+        "Peinado": "Recogido elaborado",
+        "Trenza": "Doble",
+        "Partición": "Raya central",
+    })
+    assert is_field_applicable("Trenza", attrs)
+    assert attrs["Trenza"] == "Doble"
+    assert attrs["Partición"] == "Raya central"
