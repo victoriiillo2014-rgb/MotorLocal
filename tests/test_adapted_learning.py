@@ -56,7 +56,7 @@ def test_parses_hair_fall_direction_and_exact_location_as_free_text():
         "Ubicación exacta de la caída: Sobre el hombro derecho de la imagen",
         CATALOGS,
     )
-    assert result["Dirección de la caída"] == "Suelto y cayendo hacia un lado"
+    assert result["Dirección de la caída"] == "Hacia la derecha de la imagen"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
