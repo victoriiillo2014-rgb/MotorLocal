@@ -394,10 +394,12 @@ try {
     if ($newProcess -and -not $newProcess.HasExited) {
         Stop-Process -Id $newProcess.Id -Force -ErrorAction SilentlyContinue
     }
-    if (Test-Path -LiteralPath $target) {
-        Remove-Item -LiteralPath $target -Force
-    }
+    # Only remove the target when the old executable was safely moved aside.
+    # If the first rename failed, leave the original executable untouched.
     if (Test-Path -LiteralPath $backup) {
+        if (Test-Path -LiteralPath $target) {
+            Remove-Item -LiteralPath $target -Force
+        }
         Move-Item -LiteralPath $backup -Destination $target
         try {
             $argumentLine = $resumeFlag + ' --root "' + $root + '"'
