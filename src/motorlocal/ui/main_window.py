@@ -431,8 +431,8 @@ class MainWindow(QMainWindow):
         field_catalogs = [
             ("Color", "colores.json"),
             ("Tono fantasía", "tonos_fantasia.json"),
-            ("Tonos de las mechas", "__hair_color_options__"),
-            ("Color predominante", "__combined_color_options__"),
+            ("Tonos de las mechas", "colores_mechas.json"),
+            ("Color predominante", "colores_predominantes.json"),
             ("Longitud", "longitudes.json"),
             ("Textura", "texturas.json"),
             ("Flequillo", None),
@@ -476,25 +476,6 @@ class MainWindow(QMainWindow):
                 combo.addItem("No especificado")
                 if filename is None:
                     combo.addItems(PARENT_OPTIONS[field_name])
-                elif filename in {"__hair_color_options__", "__combined_color_options__"}:
-                    color_catalog = load_catalog(catalog_dir / "colores.json")
-                    color_values = [
-                        item["label"] for item in color_catalog["items"]
-                        if item["label"].casefold() not in {
-                            "fantasía", "bicolor", "multicolor", "mechas",
-                            "reflejos", "personalizado",
-                        }
-                    ]
-                    if filename == "__combined_color_options__":
-                        fantasy_catalog = load_catalog(catalog_dir / "tonos_fantasia.json")
-                        color_values.extend(
-                            item["label"] for item in fantasy_catalog["items"]
-                            if item["label"] != "Combinación de varios tonos"
-                        )
-                    combo.addItems(list(dict.fromkeys(color_values)))
-                    combo.setEditable(True)
-                    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                    combo.setPlaceholderText("Selecciona o escribe el color")
                 else:
                     catalog = load_catalog(catalog_dir / filename)
                     options = [item["label"] for item in catalog["items"]]
