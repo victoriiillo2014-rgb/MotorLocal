@@ -239,11 +239,34 @@ def test_preserve_latest_zip_keeps_only_one_verified_motorlocal_copy(tmp_path):
 
     saved = preserve_latest_zip(source, app_dir, package)
 
-    assert saved.name == "MotorLocal-Actualizacion-ultimo.zip"
+    assert saved.name == "MotorLocal-Windows-ultimo.zip"
     assert saved.read_bytes() == b"verified-current"
-    assert sorted(p.name for p in backup.glob("MotorLocal-Actualizacion-*.zip")) == [
-        "MotorLocal-Actualizacion-ultimo.zip"
+    assert sorted(p.name for p in backup.glob("MotorLocal-Windows-*.zip")) == [
+        "MotorLocal-Windows-ultimo.zip"
     ]
-    metadata = json.loads((backup / "informacion-motorlocal.json").read_text(encoding="utf-8"))
+    metadata = json.loads((backup / "informacion.json").read_text(encoding="utf-8"))
     assert metadata["commit"] == "abc123"
     assert metadata["sha256"] == sha(b"verified-current")
+
+
+
+def test_cleanup_legacy_backups_preserves_configuration_and_latest_zip(tmp_path):
+    from updater.actualizador import cleanup_legacy_backups
+
+    state = tmp_path / "Datos" / "Actualizador"
+    for name in ("respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"):
+        folder = state / name
+        folder.mkdir(parents=True)
+        (folder / "old.dll").write_bytes(b"old")
+    (state / "config.json").parent.mkdir(parents=True, exist_ok=True)
+    (state / "config.json").write_text("{}", encoding="utf-8")
+    (state / "CopiasZIP").mkdir()
+    (state / "CopiasZIP" / "MotorLocal-Windows-ultimo.zip").write_bytes(b"latest")
+
+    cleanup_legacy_backups(state)
+
+    assert not any((state / name).exists() for name in (
+        "respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"
+    ))
+    assert (state / "config.json").is_file()
+    assert (state / "CopiasZIP" / "MotorLocal-Windows-ultimo.zip").read_bytes() == b"latest"
