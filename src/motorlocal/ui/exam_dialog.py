@@ -226,8 +226,9 @@ class ExamResultDialog(QDialog):
             self.table.setCellWidget(row, 2, status)
 
             values_cell = QWidget()
-            values_layout = QHBoxLayout(values_cell)
+            values_layout = QVBoxLayout(values_cell)
             values_layout.setContentsMargins(4, 2, 4, 2)
+            values_layout.setSpacing(1)
             tokens = split_predicted_values(predicted)
             checks = []
             side_choices = [
@@ -280,11 +281,19 @@ class ExamResultDialog(QDialog):
             self.table.setCellWidget(row, 4, correction)
             # Dos líneas ya no compiten por una fila de 48 px: las casillas
             # y el campo de texto ocupan columnas independientes.
-            self.table.setRowHeight(row, 58)
+            self.table.setRowHeight(
+                row, 82 if field == "Lado de caída (imagen)" else 58
+            )
 
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
-                    check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
+                    # El lado de caída se puede elegir directamente, incluso
+                    # cuando la evaluación todavía está en «Pendiente».
+                    # La selección manual cambiará después el estado a Incorrecto.
+                    if field_name == "Lado de caída (imagen)":
+                        check.setEnabled(True)
+                    else:
+                        check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
                     if field_name != "Lado de caída (imagen)":
                         if label == "Incorrecto":
                             check.setChecked(False)
