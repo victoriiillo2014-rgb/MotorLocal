@@ -68,11 +68,10 @@ def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
     catalogs.update(PARENT_OPTIONS)
     catalogs["Ubicación exacta de la caída"] = list(FALL_LOCATION_OPTIONS)
     catalogs["Dirección de la caída"] = [
-        "Hacia la izquierda de la imagen",
-        "Hacia la derecha de la imagen",
-        "Hacia ambos lados",
-        "Hacia la espalda",
-        "Hacia delante (tapando parte del rostro)",
+        "Por delante · lado izquierdo de la imagen",
+        "Por delante · lado derecho de la imagen",
+        "Por delante · ambos lados",
+        "Por la espalda",
     ]
     volume = load_catalog(catalog_dir / "volumen_y_acabados.json")
     labels = [item["label"] for item in volume["items"]]
@@ -109,10 +108,11 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Analiza hacia dónde cae realmente el cabello; no describas aquí la raya ni la partición, que son un dato independiente. "
         "Añade una única categoría «Dirección de la caída» para cualquier peinado cuando la dirección sea visible: pelo suelto, coleta, trenza, moño o recogido. "
         "Por ejemplo, dos trenzas boxeadoras pueden caer hacia ambos lados; una coleta puede caer hacia delante, hacia la espalda o a un lado. "
-        "Elige entre «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen», «Hacia ambos lados», "
-        "«Hacia la espalda» o «Hacia delante (tapando parte del rostro)». "
-        "Si hay una caída mixta o más compleja, descríbela brevemente en esa misma línea. Si no se distingue, escribe «No determinable». "
-        "Los valores de dirección incluyen «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen» y «Hacia ambos lados». "
+        "En «Dirección de la caída» puedes combinar varias opciones en una misma respuesta, separadas por punto y coma: "
+        "«Por delante · lado izquierdo de la imagen», «Por delante · lado derecho de la imagen», "
+        "«Por delante · ambos lados» y «Por la espalda». "
+        "Así, si una parte cae por delante a la izquierda y otra por la espalda, indica ambas opciones. "
+        "No conviertas una caída mixta en una sola dirección. Si no se distingue, escribe «No determinable». "
         "No generes campos separados de disposición y lado: la dirección se registra una sola vez. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
         "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho y/o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
