@@ -322,7 +322,7 @@ class Updater:
             messagebox.showwarning("MotorLocal no encontrado", "No aparece MotorLocal.exe en la carpeta seleccionada."); return
         self.exe.set(str(found)); self.save_selection(found)
         title = "Actualizar MotorLocal" if mode == "motor" else "Actualizar solo el actualizador"
-        detail = ("Se actualizará únicamente MotorLocal. El actualizador que estás usando permanecerá intacto."
+        detail = ("Se actualizará MotorLocal. Si hay una versión nueva del actualizador, se renovará primero y continuará automáticamente. Tus datos permanecerán intactos."
                   if mode == "motor" else
                   "Se sustituirá únicamente el actualizador. MotorLocal, sus archivos y tus datos permanecerán intactos.")
         if not auto and not messagebox.askyesno(title, f"Instalación localizada:\n{found}\n\n{detail}\n\nSe descargará y verificará el paquete oficial antes de realizar cambios.\n\n¿Continuar?"):
@@ -489,29 +489,34 @@ try {
                 manifest = json.loads(response.read().decode("utf-8-sig"))
             package, files = validate_manifest(manifest)
 
-            if mode == "updater":
-                updater_meta = manifest.get("updater")
-                if not isinstance(updater_meta, dict):
-                    raise RuntimeError("El manifiesto no contiene el paquete portable del actualizador.")
-                updater_url = updater_meta.get("url")
-                updater_sha = updater_meta.get("sha256")
-                updater_size = updater_meta.get("size")
-                updater_commit = updater_meta.get("commit")
-                if (not isinstance(updater_url, str) or not updater_url.startswith("https://")
-                        or not isinstance(updater_sha, str) or len(updater_sha) != 64
-                        or not isinstance(updater_size, int) or updater_size <= 0
-                        or not isinstance(updater_commit, str) or not updater_commit):
-                    raise RuntimeError("Los datos del paquete portable del actualizador no son válidos.")
-                if updater_commit == UPDATER_BUILD:
-                    self.ui(100, "El actualizador ya está en su última versión.")
-                    self.root.after(0, lambda: messagebox.showinfo(
-                        "Actualizador al día",
-                        "El actualizador ya está actualizado. MotorLocal no se ha modificado.",
-                    ))
-                    return
-                if not self.ask_updater_replacement():
-                    self.ui(0, "Renovación del actualizador cancelada.")
-                    return
+            if mode not in {"motor", "updater"}:
+                raise RuntimeError("Tipo de actualización no válido.")
+
+            # Igual que CambiadorChroma: comprobar y renovar primero el actualizador.
+            updater_meta = manifest.get("updater")
+            if not isinstance(updater_meta, dict):
+                raise RuntimeError("El manifiesto no contiene el paquete portable del actualizador.")
+            updater_url = updater_meta.get("url")
+            updater_sha = updater_meta.get("sha256")
+            updater_size = updater_meta.get("size")
+            updater_commit = updater_meta.get("commit")
+            if (not isinstance(updater_url, str) or not updater_url.startswith("https://")
+                    or not isinstance(updater_sha, str) or len(updater_sha) != 64
+                    or any(char not in "0123456789abcdefABCDEF" for char in updater_sha)
+                    or not isinstance(updater_size, int) or updater_size <= 0
+                    or not isinstance(updater_commit, str) or not updater_commit):
+                raise RuntimeError("Los datos del paquete portable del actualizador no son válidos.")
+
+            updater_is_new = updater_commit != UPDATER_BUILD
+            if mode == "updater" and not updater_is_new:
+                self.ui(100, "El actualizador ya está en su última versión.")
+                self.root.after(0, lambda: messagebox.showinfo(
+                    "Actualizador al día",
+                    "El actualizador ya está actualizado. MotorLocal no se ha modificado.",
+                ))
+                return
+
+            if updater_is_new:
                 updater_zip = stage_root / "MotorLocal-Actualizador-portable.zip"
                 self.ui(15, "Descargando el paquete portable del actualizador…")
                 download_verified(updater_url, updater_zip, updater_sha.lower(),
@@ -519,8 +524,14 @@ try {
                 extracted = stage_root / "extraido"
                 extracted.mkdir()
                 staged_dir = extract_updater_package(updater_zip, extracted / UPDATER_DIR)
-                self.ui(80, "Preparando la sustitución de la carpeta del actualizador…")
-                self.handoff_updater_replacement(staged_dir, self.root_folder.get(), resume_mode="updater")
+                self.ui(80, "Preparando la sustitución completa de la carpeta del actualizador…")
+                self.handoff_updater_replacement(
+                    staged_dir, self.root_folder.get(), resume_mode=mode
+                )
+                return
+
+            if mode == "updater":
+                self.ui(100, "El actualizador ya está en su última versión.")
                 return
 
             if mode != "motor":
