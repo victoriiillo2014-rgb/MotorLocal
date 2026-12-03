@@ -1,29 +1,30 @@
 # Actualizador de MotorLocal (Windows)
 
-El actualizador sigue el mismo flujo de seguridad que el actualizador de CambiadorChroma: descarga un único ZIP de distribución, verifica primero su SHA-256 completo, extrae a una carpeta temporal, valida rutas, tamaños y SHA-256 de cada archivo y solo entonces instala.
+El actualizador adopta el mismo mecanismo portable por carpetas que CambiadorChroma.
 
-## Uso
+## Instalación del actualizador
 
-1. Descarga `MotorLocal-Actualizador.exe` desde la Release más reciente.
-2. Selecciona la carpeta raíz que contiene MotorLocal y el Cambiador.
-3. Comprueba que se ha localizado `MotorLocal.exe` y pulsa **Buscar y actualizar**.
+La primera migración a este formato requiere sustituir una vez la carpeta completa:
+
+1. Descarga `MotorLocal-Actualizador-portable.zip` desde la Release.
+2. Cierra el actualizador.
+3. Extrae la carpeta `Actualizador` del ZIP junto a `MotorLocal.exe`, sustituyendo la carpeta anterior.
+4. Abre `Actualizador/MotorLocal-Actualizador.exe`.
+
+A partir de ahí el propio actualizador podrá renovarse: descarga el ZIP portable verificado, prepara `Actualizador.new`, espera a que se cierre, sustituye la carpeta completa y elimina la carpeta anterior después de comprobar que la nueva versión arranca. Si falla, restaura la carpeta anterior.
+
+## Actualizaciones normales
+
+- El botón **Actualizar MotorLocal** actualiza únicamente la aplicación.
+- El actualizador permanece en su carpeta fija `Actualizador`; no se copia dentro de nuevas carpetas ni se sustituye durante una actualización normal.
+- El botón **Actualizar solo el actualizador** comprueba si hay una versión propia nueva y pide confirmación antes de reemplazarlo.
+- Las actualizaciones de MotorLocal descargan el ZIP de la aplicación y verifican el SHA-256 del paquete y de cada archivo antes de instalar.
+- Los archivos temporales y la copia transaccional para poder revertir un fallo se guardan en la carpeta temporal de Windows y se eliminan al terminar. No se conserva una colección de ZIP ni copias históricas dentro de `Datos/Actualizador`.
+- En `Datos/Actualizador` solo permanecen la configuración de la instalación y el manifiesto de archivos instalados.
 
 ## Protección de datos
 
-- El manifiesto y el ZIP se publican juntos en la rama `distribution`.
-- El ZIP se verifica íntegramente antes de abrirse.
-- Cada archivo extraído se compara con su tamaño y SHA-256 del manifiesto.
-- Se rechazan rutas absolutas, traversal y rutas de datos protegidos.
-- Los archivos anteriores se respaldan antes de sustituirlos; si falla la instalación se restauran los sustituidos.
-- El Cambiador, fotografías, referencias y bases de datos de usuario quedan fuera del paquete.
-
-GitHub Actions comprueba sintaxis, pruebas y compilación. Antes de dar la actualización por probada en un equipo real, hay que realizar allí una instalación/actualización y comprobar la conservación de datos.
-
-
-## Copia del ZIP y renovación del actualizador
-
-- Tras verificar el paquete, se conserva el último ZIP descargado en `Datos/Actualizador/CopiasZIP/MotorLocal-Windows-ultimo.zip`, junto con `informacion.json` (versión, commit, SHA-256, tamaño y fecha).
-- Se conserva un único ZIP: la copia anterior se sustituye cuando se descarga y verifica otro paquete nuevo.
-- El manifiesto publica también la URL, el tamaño, el SHA-256 y el commit del actualizador independiente.
-- Si el ejecutable detecta que hay una versión más reciente del actualizador, la descarga, verifica y abre esa versión para continuar automáticamente con la instalación de MotorLocal.
-- La primera versión que incorpora esta función debe instalarse una vez manualmente; los ejecutables anteriores no pueden adquirir retroactivamente código de autoactualización.
+- No se modifica `Datos`, fotografías, referencias, modelos, bases de datos ni el Cambiador.
+- Se rechazan rutas absolutas, traversal, enlaces simbólicos y rutas de datos protegidos.
+- Si una sustitución falla, se restauran los archivos de la operación desde la copia temporal antes de cerrar el proceso.
+- El actualizador se reemplaza mediante PowerShell oculto, espera al cierre de su propio proceso y comprueba que la nueva carpeta arranque antes de eliminar la anterior.
