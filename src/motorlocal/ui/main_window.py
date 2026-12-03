@@ -478,25 +478,19 @@ class MainWindow(QMainWindow):
             cards.append(card)
             cards_by_field[field_name] = card
 
-        # Estos tres datos ya los devuelve Google y el parser los reconoce,
-        # pero deben existir también como controles reales para poder
-        # importarlos y guardarlos junto al resto de características.
+        # Dirección y ubicación exacta se guardan en campos únicos.
+        # La dirección es aplicable a cualquier peinado si se ve hacia dónde cae.
         fall_fields = (
             (
-                "Disposición del cabello",
+                "Dirección de la caída",
                 [
-                    "Suelto hacia la izquierda de la imagen",
-                    "Suelto hacia la derecha de la imagen",
-                    "Suelto hacia ambos lados",
-                    "Suelto hacia atrás (por detrás)",
-                    "Caída hacia delante (tapando parte del rostro)",
+                    "Hacia la izquierda de la imagen",
+                    "Hacia la derecha de la imagen",
+                    "Hacia ambos lados",
+                    "Hacia atrás (por detrás)",
+                    "Hacia delante (tapando parte del rostro)",
                 ],
-                False,
-            ),
-            (
-                "Lado de caída (imagen)",
-                ["Izquierda de la imagen", "Derecha de la imagen", "Ambos lados"],
-                False,
+                True,
             ),
             ("Ubicación exacta de la caída", [], True),
         )
