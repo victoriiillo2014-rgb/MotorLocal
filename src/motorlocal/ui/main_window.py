@@ -353,7 +353,7 @@ class MainWindow(QMainWindow):
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
             existing_reference = self.hair.db.execute(
-                "SELECT reference_id, attributes_json, notes FROM hair_references "
+                "SELECT reference_id, attributes_json, notes, mask_path FROM hair_references "
                 "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
                 (image_id,),
             ).fetchone()
@@ -365,7 +365,14 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Imagen no encontrada", "No se localizó el original en la base central.")
             return
         original_path = self.root / row["relative_path"]
-        editor = HairMaskEditor(original_path, self.root, image_id, self)
+        initial_mask_path = None
+        if existing_reference and existing_reference["mask_path"]:
+            saved_mask = Path(existing_reference["mask_path"])
+            initial_mask_path = saved_mask if saved_mask.is_absolute() else self.root / saved_mask
+        editor = HairMaskEditor(
+            original_path, self.root, image_id, self,
+            initial_mask_path=initial_mask_path,
+        )
         if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
             return
 
