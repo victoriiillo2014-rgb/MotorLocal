@@ -2,16 +2,11 @@
 
 El actualizador adopta el mismo mecanismo portable por carpetas que CambiadorChroma.
 
-## Instalación del actualizador
+## Instalación y migración del actualizador
 
-La primera migración a este formato requiere sustituir una vez la carpeta completa:
+La migración desde el actualizador antiguo de un solo EXE es automática. Al ejecutar la versión antigua desde la carpeta `Actualizador`, esta descarga y verifica el nuevo paquete portable, prepara `Actualizador.new`, espera a que se cierre, sustituye la carpeta completa y abre la versión nueva. También traslada la configuración guardada para conservar la ubicación de MotorLocal. No hace falta extraer archivos manualmente.
 
-1. Descarga `MotorLocal-Actualizador-portable.zip` desde la Release.
-2. Cierra el actualizador.
-3. Extrae la carpeta `Actualizador` del ZIP junto a `MotorLocal.exe`, sustituyendo la carpeta anterior.
-4. Abre `Actualizador/MotorLocal-Actualizador.exe`.
-
-A partir de ahí el propio actualizador podrá renovarse: descarga el ZIP portable verificado, prepara `Actualizador.new`, espera a que se cierre, sustituye la carpeta completa y elimina la carpeta anterior después de comprobar que la nueva versión arranca. Si falla, restaura la carpeta anterior.
+En las siguientes actualizaciones se repite el mismo procedimiento: descarga verificada, sustitución completa de la carpeta, comprobación de que la nueva versión arranca y eliminación de la anterior. Si algo falla, intenta restaurar la carpeta previa.
 
 ## Actualizaciones normales
 
