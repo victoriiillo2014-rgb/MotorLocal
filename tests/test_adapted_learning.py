@@ -102,7 +102,7 @@ def test_imports_google_hair_fall_fields_with_full_location_text():
                 "Hacia la izquierda de la imagen",
                 "Hacia la derecha de la imagen",
                 "Hacia ambos lados",
-                "Hacia atrás (por detrás)",
+                "Hacia la espalda",
                 "Hacia delante (tapando parte del rostro)",
             ],
         },
@@ -135,7 +135,7 @@ def test_direction_parser_handles_boxer_braids_and_legacy_side_alias():
         "Ubicación exacta de la caída: Las dos trenzas caen por delante sobre ambos hombros",
         {**CATALOGS, "Trenza": ["Doble"], "Dirección de la caída": [
             "Hacia la izquierda de la imagen", "Hacia la derecha de la imagen",
-            "Hacia ambos lados", "Hacia atrás (por detrás)",
+            "Hacia ambos lados", "Hacia la espalda",
             "Hacia delante (tapando parte del rostro)",
         ]},
     )
@@ -186,3 +186,14 @@ def test_parses_highlight_tones_and_predominant_color():
     assert result["Color"] == "Mechas"
     assert result["Tonos de las mechas"] == "Rubio miel; Cobrizo"
     assert result["Color predominante"] == "Rubio miel"
+
+
+def test_parses_mixed_hair_fall_locations_in_one_field():
+    value = "Cae por la izquierda delante sobre el hombro y también por detrás por la espalda"
+    result = parse_adapted_response(
+        "Ubicación exacta de la caída: " + value,
+        {**CATALOGS, "Ubicación exacta de la caída": [
+            "Sobre el hombro izquierdo de la imagen", "Por la espalda"
+        ]},
+    )
+    assert result["Ubicación exacta de la caída"] == value
