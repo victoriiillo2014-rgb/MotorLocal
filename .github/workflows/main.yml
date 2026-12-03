@@ -31,8 +31,10 @@ jobs:
           $eventName = '${{ github.event_name }}'
           if ($eventName -eq 'pull_request') {
             $base = '${{ github.event.pull_request.base.sha }}'
-          } else {
+          } elseif ('${{ github.ref }}' -eq 'refs/heads/main') {
             $base = '${{ github.event.before }}'
+          } else {
+            $base = (git merge-base HEAD origin/main).Trim()
           }
           if (!$base -or $base -match '^0+        uses: actions/setup-python@v6
         with:
@@ -99,7 +101,7 @@ jobs:
           $previous = Get-Content 'dist\updater\manifest-estable.json' -Raw | ConvertFrom-Json
           $stable = $previous.updater
           if (!$stable -or !$stable.sha256 -or !$stable.size -or !$stable.commit -or !$stable.url) {
-            throw 'El manifiesto publicado no contiene los datos del actualizador portable estable.'
+            throw 'No existe aún un paquete portable estable del actualizador; hay que ejecutar una compilación que incluya sus cambios.'
           }
           Invoke-WebRequest $stable.url -OutFile 'dist\updater\MotorLocal-Actualizador-portable.zip'
           $zip = Get-Item 'dist\updater\MotorLocal-Actualizador-portable.zip'
@@ -139,7 +141,7 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $stableUpdater = Get-Content "dist\updater-metadata.json" -Raw | ConvertFrom-Json -AsHashtable
+          $updaterMetadata = Get-Content "dist\\updater-metadata.json" -Raw | ConvertFrom-Json -AsHashtable
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -149,7 +151,7 @@ jobs:
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
-            updater = $stableUpdater
+            updater = $updaterMetadata
             files = $files
           }
           $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
@@ -219,6 +221,7 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
+
       - name: Publicar el paquete portable del actualizador cuando cambia
         if: github.ref == 'refs/heads/main' && steps.updater.outputs.changed == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v3.0.5
@@ -227,12 +230,10 @@ jobs:
           name: MotorLocal - Última versión
           overwrite_files: true
           files: dist/MotorLocal-Actualizador-portable.zip
-            dist/updater/MotorLocal-Actualizador.exe
  -or !(git cat-file -e "$base^{commit}" 2>$null)) {
-            $changed = $true
-          } else {
-            $changed = (@(git diff --name-only $base '${{ github.sha }}' -- updater/actualizador.py).Count -gt 0)
+            throw 'No se pudo determinar el commit base para detectar cambios del actualizador.'
           }
+          $changed = (@(git diff --name-only $base '${{ github.sha }}' -- updater/actualizador.py).Count -gt 0)
           "changed=$($changed.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Preparar Python
         uses: actions/setup-python@v6
