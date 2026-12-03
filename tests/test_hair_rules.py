@@ -110,3 +110,16 @@ def test_hair_fall_direction_depends_on_loose_hair_but_parting_does_not():
     assert not is_field_applicable("Ubicación exacta de la caída", {"Peinado": "Trenza"})
     assert is_field_applicable("Partición", {"Peinado": "Trenza"})
     assert is_field_applicable("Partición", {"Peinado": "Moño"})
+
+
+def test_general_updo_can_retain_a_detected_braid_detail():
+    from motorlocal.core.hair_rules import is_field_applicable, normalize_attributes
+
+    attrs = normalize_attributes({
+        "Peinado": "Recogido elaborado",
+        "Trenza": "Doble",
+        "Partición": "Raya central",
+    })
+    assert is_field_applicable("Trenza", attrs)
+    assert attrs["Trenza"] == "Doble"
+    assert attrs["Partición"] == "Raya central"
