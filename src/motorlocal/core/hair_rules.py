@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 FIELDS = [
-    "Color", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
+    "Color", "Tono fantasía", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
     "Capas y degradados", "Tipo de capas y degradados", "Partición",
     "Peluca o extensión", "Accesorios", "Tipo de accesorio", "Volumen", "Acabado",
@@ -56,7 +56,7 @@ def is_field_applicable(field, attributes):
 def normalize_attributes(attributes):
     """Normaliza fichas antiguas y elimina detalles que contradicen sus selectores."""
     result = {_text(k): _text(v) for k, v in (attributes or {}).items() if _text(v)}
-    # Compatibilidad con fichas antiguas: antes el selector padre y el tipo
+    if "Tono fantasía" in result:\n        if not result.get("Color"):\n            result["Color"] = "Fantasía"\n        elif not _has(result.get("Color"), "fantasía", "fantasia"):\n            result.pop("Tono fantasía", None)\n\n    # Compatibilidad con fichas antiguas: antes el selector padre y el tipo
     # estaban mezclados en un único campo.
     for parent, detail, no_values, yes_label, no_label in (
         ("Flequillo", "Tipo de flequillo", NO_VALUES["Flequillo"], "Con flequillo", "Sin flequillo"),
