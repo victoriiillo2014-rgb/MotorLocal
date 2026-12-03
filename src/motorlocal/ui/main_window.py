@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 import json
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
 from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
-from PySide6.QtGui import QPixmap, QStandardItem, QStandardItemModel, QStandardItemModel, QStandardItem
+from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
