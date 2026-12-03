@@ -461,16 +461,48 @@ class MainWindow(QMainWindow):
                 folder = prepare_adapted_package(
                     self.root, original_path, crop_path, catalog_dir
                 )
+                prompt_path = folder / "mensaje.txt"
+                prompt = prompt_path.read_text(encoding="utf-8")
+                # Igual que en Cambiador: dejar el mensaje listo para pegar,
+                # sin enviarlo ni adjuntar fotografías automáticamente.
+                QApplication.clipboard().setText(prompt)
                 adapted_status.setText(
-                    f"Paquete creado: {folder} · Adjunta foto_original y recorte_pelo "
-                    "junto con mensaje.txt al análisis."
+                    f"Paquete creado: {folder} · Mensaje copiado al portapapeles. "
+                    "Adjunta las dos fotografías y pega el mensaje."
                 )
-                QMessageBox.information(
-                    dialog, "Paquete adaptado preparado",
-                    "Se ha creado una carpeta con la fotografía original, el recorte de pelo "
-                    "y el mensaje completo. Abre esa carpeta y comparte aquí las imágenes "
-                    "junto con el contenido de mensaje.txt."
+
+                prompt_dialog = QDialog(dialog)
+                prompt_dialog.setWindowTitle("Mensaje de análisis · Copiado")
+                prompt_dialog.resize(760, 560)
+                prompt_layout = QVBoxLayout(prompt_dialog)
+                prompt_layout.addWidget(QLabel(
+                    "El mensaje completo ya está copiado. Pégalo directamente en Google/ChatGPT "
+                    "y adjunta foto_original y recorte_pelo desde esta carpeta:"
+                ))
+                folder_label = QLabel(str(folder))
+                folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                folder_label.setWordWrap(True)
+                prompt_layout.addWidget(folder_label)
+                prompt_view = QPlainTextEdit()
+                prompt_view.setReadOnly(True)
+                prompt_view.setPlainText(prompt)
+                prompt_layout.addWidget(prompt_view, 1)
+                prompt_buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+                copy_again = prompt_buttons.addButton(
+                    "Copiar mensaje otra vez", QDialogButtonBox.ButtonRole.ActionRole
                 )
+                copy_again.clicked.connect(
+                    lambda: QApplication.clipboard().setText(prompt)
+                )
+                prompt_buttons.rejected.connect(prompt_dialog.reject)
+                prompt_buttons.clicked.connect(
+                    lambda button: prompt_dialog.accept()
+                    if button == prompt_buttons.button(QDialogButtonBox.StandardButton.Close)
+                    else None
+                )
+                prompt_layout.addWidget(prompt_buttons)
+                center_dialog_on_parent(prompt_dialog, dialog)
+                prompt_dialog.exec()
             except Exception as exc:
                 QMessageBox.critical(dialog, "No se pudo preparar el análisis", str(exc))
 
