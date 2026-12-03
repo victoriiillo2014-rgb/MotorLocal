@@ -285,10 +285,11 @@ class ExamResultDialog(QDialog):
             def update_checks(label, field_name=field):
                 for _, check in self.value_checks[field_name]:
                     check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
-                    if label == "Incorrecto":
-                        check.setChecked(False)
-                    elif label == "Correcto":
-                        check.setChecked(True)
+                    if field_name != "Lado de caída (imagen)":
+                        if label == "Incorrecto":
+                            check.setChecked(False)
+                        elif label == "Correcto":
+                            check.setChecked(True)
                 # El selector permanece disponible en todo momento.
                 if label == "Correcto":
                     self.correction_boxes[field_name].setCurrentIndex(0)
