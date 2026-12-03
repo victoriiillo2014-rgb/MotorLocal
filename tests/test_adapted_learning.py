@@ -128,10 +128,10 @@ def test_google_prompt_keeps_parting_independent_of_hairstyle():
 
 def test_direction_parser_handles_boxer_braids_and_legacy_side_alias():
     result = parse_adapted_response(
-        "Peinado: Trenza\\n"
-        "Trenza: Doble\\n"
-        "Disposición del cabello: Suelto hacia ambos lados\\n"
-        "Lado de caída (imagen): Ambos lados\\n"
+        "Peinado: Trenza\n"
+        "Trenza: Doble\n"
+        "Disposición del cabello: Suelto hacia ambos lados\n"
+        "Lado de caída (imagen): Ambos lados\n"
         "Ubicación exacta de la caída: Las dos trenzas caen por delante sobre ambos hombros",
         {**CATALOGS, "Trenza": ["Doble"], "Dirección de la caída": [
             "Hacia la izquierda de la imagen", "Hacia la derecha de la imagen",
