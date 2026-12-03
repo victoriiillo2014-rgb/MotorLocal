@@ -37,7 +37,7 @@ def copy_adapted_package_to_clipboard(package_dir: Path, prompt: str) -> None:
     import ctypes
     from ctypes import wintypes
 
-    file_data = ("\\0".join(files) + "\\0\\0").encode("utf-16le")
+    file_data = ("\0".join(files) + "\0\0").encode("utf-16le")
 
     class DROPFILES(ctypes.Structure):
         _fields_ = [
@@ -73,7 +73,7 @@ def copy_adapted_package_to_clipboard(package_dir: Path, prompt: str) -> None:
         ctypes.memmove(pointer + ctypes.sizeof(drop), file_data, len(file_data))
         kernel32.GlobalUnlock(hdrop)
 
-        text_data = (prompt + "\\0").encode("utf-16le")
+        text_data = (prompt + "\0").encode("utf-16le")
         htext = kernel32.GlobalAlloc(0x0002, len(text_data))
         if not htext:
             raise OSError("No se pudo reservar memoria para copiar el mensaje.")
@@ -545,11 +545,21 @@ class MainWindow(QMainWindow):
                 prompt = prompt_path.read_text(encoding="utf-8")
                 # Igual que en Cambiador: archivos reales y texto del prompt
                 # en formatos distintos del mismo portapapeles de Windows.
-                copy_adapted_package_to_clipboard(folder, prompt)
-                adapted_status.setText(
-                    f"Paquete creado: {folder} · Fotos, mensaje.txt y prompt copiados. "
-                    "Pégalos juntos en el chat."
-                )
+                try:
+                    copy_adapted_package_to_clipboard(folder, prompt)
+                    adapted_status.setText(
+                        f"Paquete creado: {folder} · Fotos, mensaje.txt y prompt copiados. "
+                        "Pégalos juntos en el chat."
+                    )
+                except Exception as copy_error:
+                    adapted_status.setText(
+                        f"Paquete creado en {folder}, pero no se pudo copiar al portapapeles."
+                    )
+                    QMessageBox.warning(
+                        dialog, "Paquete preparado",
+                        f"Los archivos están guardados en:\\n{folder}\\n\\n"
+                        f"No se pudieron copiar juntos al portapapeles:\\n{copy_error}"
+                    )
 
                 prompt_dialog = QDialog(dialog)
                 prompt_dialog.setWindowTitle("Mensaje de análisis · Copiado")
