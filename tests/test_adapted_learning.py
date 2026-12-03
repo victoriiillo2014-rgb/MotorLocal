@@ -80,3 +80,38 @@ def test_google_prompt_explains_image_relative_left_and_right():
     assert "no a la anatomía de la persona" in prompt
     assert "Ubicación exacta de la caída" in prompt
     assert "Partición" in prompt
+
+
+def test_imports_google_hair_fall_fields_with_full_location_text():
+    result = parse_adapted_response(
+        "Color: Castaño medio\\n"
+        "Longitud: Largo\\n"
+        "Textura: Liso\\n"
+        "Disposición del cabello: Suelto hacia la izquierda de la imagen\\n"
+        "Lado de caída (imagen): Izquierda de la imagen\\n"
+        "Ubicación exacta de la caída: La sección principal cae hacia delante "
+        "sobre el hombro izquierdo de la imagen llegando por debajo del pecho, "
+        "mientras que el resto cae hacia atrás por la espalda hasta media espalda",
+        {
+            **CATALOGS,
+            "Color": ["Castaño medio"],
+            "Longitud": ["Largo"],
+            "Disposición del cabello": [
+                "Suelto hacia la izquierda de la imagen",
+                "Suelto hacia la derecha de la imagen",
+                "Suelto hacia ambos lados",
+                "Suelto hacia atrás (por detrás)",
+                "Caída hacia delante (tapando parte del rostro)",
+            ],
+            "Lado de caída (imagen)": [
+                "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados"
+            ],
+        },
+    )
+    assert result["Disposición del cabello"] == "Suelto hacia la izquierda de la imagen"
+    assert result["Lado de caída (imagen)"] == "Izquierda de la imagen"
+    assert result["Ubicación exacta de la caída"] == (
+        "La sección principal cae hacia delante sobre el hombro izquierdo de la imagen "
+        "llegando por debajo del pecho, mientras que el resto cae hacia atrás por la "
+        "espalda hasta media espalda"
+    )
