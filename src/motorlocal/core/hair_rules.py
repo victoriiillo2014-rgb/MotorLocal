@@ -2,6 +2,19 @@
 
 from __future__ import annotations
 
+FALL_LOCATION_OPTIONS = [
+    "Junto a la mejilla izquierda de la imagen",
+    "Junto a la mejilla derecha de la imagen",
+    "Sobre el hombro izquierdo de la imagen",
+    "Sobre el hombro derecho de la imagen",
+    "Sobre ambos hombros",
+    "Sobre el pecho",
+    "Por la espalda",
+    "Por detrás de la cabeza (nuca)",
+    "Sobre la frente",
+    "A ambos lados del rostro"
+]
+
 FIELDS = [
     "Color", "Tono fantasía", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
