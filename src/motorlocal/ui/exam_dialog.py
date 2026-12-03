@@ -87,7 +87,7 @@ def _side_value_matches(predicted: str, option: str) -> bool:
 
 
 def _keep_one_side_choice(group, current, checked: bool):
-    """Las tres opciones de lado son excluyentes entre sí."""
+    """Las opciones de disposición y lado son excluyentes dentro de cada grupo."""
     if checked:
         for _label, other in group:
             if other is not current and other.isChecked():
@@ -205,7 +205,14 @@ class ExamResultDialog(QDialog):
             except Exception:
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
-        # Opciones explícitas para revisar y corregir hacia qué lado cae el pelo.
+        # La caída del cabello es distinta de la raya/partición.
+        catalogs["Disposición del cabello"] = [
+            "Suelto hacia la izquierda de la imagen",
+            "Suelto hacia la derecha de la imagen",
+            "Suelto hacia ambos lados",
+            "Suelto hacia atrás (por detrás)",
+            "Caída hacia delante (tapando parte del rostro)",
+        ]
         catalogs["Lado de caída (imagen)"] = [
             "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
         ]
@@ -231,9 +238,13 @@ class ExamResultDialog(QDialog):
             values_layout.setSpacing(1)
             tokens = split_predicted_values(predicted)
             checks = []
-            side_choices = [
-                "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
-            ] if field == "Lado de caída (imagen)" else []
+            side_choices = (
+                catalogs["Disposición del cabello"]
+                if field == "Disposición del cabello"
+                else [
+                    "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+                ] if field == "Lado de caída (imagen)" else []
+            )
             if side_choices:
                 # Estas casillas aparecen aunque Google no haya podido determinar
                 # el lado, para que la persona pueda completar el dato manualmente.
@@ -282,7 +293,7 @@ class ExamResultDialog(QDialog):
             # Dos líneas ya no compiten por una fila de 48 px: las casillas
             # y el campo de texto ocupan columnas independientes.
             self.table.setRowHeight(
-                row, 82 if field == "Lado de caída (imagen)" else 58
+                row, 142 if field == "Disposición del cabello" else 82 if field == "Lado de caída (imagen)" else 58
             )
 
             def update_checks(label, field_name=field):
@@ -290,11 +301,11 @@ class ExamResultDialog(QDialog):
                     # El lado de caída se puede elegir directamente, incluso
                     # cuando la evaluación todavía está en «Pendiente».
                     # La selección manual cambiará después el estado a Incorrecto.
-                    if field_name == "Lado de caída (imagen)":
+                    if field_name in {"Disposición del cabello", "Lado de caída (imagen)"}:
                         check.setEnabled(True)
                     else:
                         check.setEnabled(label in {"Correcto", "Parcialmente correcto", "Incorrecto"})
-                    if field_name != "Lado de caída (imagen)":
+                    if field_name not in {"Disposición del cabello", "Lado de caída (imagen)"}:
                         if label == "Incorrecto":
                             check.setChecked(False)
                         elif label == "Correcto":
@@ -354,7 +365,7 @@ class ExamResultDialog(QDialog):
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def _side_choice_changed(self, field_name: str, value: str, checked: bool):
-        """Guarda la elección manual del lado como una corrección del examen."""
+        """Guarda la elección manual de caída como corrección del examen."""
         if checked:
             self.correction_boxes[field_name].setCurrentText(value)
             self.status_boxes[field_name].setCurrentText("Incorrecto")
