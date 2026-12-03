@@ -188,6 +188,7 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
             continue
 
         # Campos descriptivos de caída: se admite texto libre para conservar la ubicación concreta.
+        location_free_text_handled = False
         if ":" in line:
             raw_field, raw_value = line.split(":", 1)
             field_key = _fold(raw_field.strip())
@@ -201,6 +202,7 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
                 "donde cae el cabello": "Ubicación exacta de la caída",
             }
             custom_field = custom_fields.get(field_key)
+            location_free_text_handled = custom_field == "Ubicación exacta de la caída"
             custom_value = raw_value.strip().strip("«»\"")
             if custom_field and custom_value and _fold(custom_value) not in {
                 "no determinable", "no identificado", "no especificado", "no visible"
@@ -258,6 +260,8 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
                     result["Tipo de accesorio"] = value
 
         for field, aliases in FIELD_ALIASES.items():
+            if field == "Ubicación exacta de la caída" and location_free_text_handled:
+                continue
             if field not in catalogs or not any(_fold(alias) in folded for alias in aliases):
                 continue
             if field == "Tonos de las mechas":
