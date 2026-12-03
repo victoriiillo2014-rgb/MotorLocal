@@ -38,6 +38,13 @@ def _has(value, *tokens):
 def is_field_applicable(field, attributes):
     """Indica si una categoría dependiente tiene sentido con los datos actuales."""
     attrs = attributes or {}
+    if field in {"Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída"}:
+        hairstyle = _text(attrs.get("Peinado")).casefold()
+        if not hairstyle:
+            return True
+        # La dirección de caída se pregunta para pelo suelto o parcialmente suelto.
+        # La raya, en cambio, permanece siempre independiente y disponible.
+        return any(token in hairstyle for token in ("suelto", "ondas", "rizos", "semirrecog"))
     if field in DETAIL_FIELDS:
         parent = DETAIL_FIELDS[field]
         return _has(attrs.get(parent), "con flequillo") if parent == "Flequillo" else (
