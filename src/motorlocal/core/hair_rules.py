@@ -152,7 +152,14 @@ def normalize_attributes(attributes):
     if not direction:
         disposition = result.pop("Disposición del cabello", "")
         side = result.pop("Lado de caída (imagen)", "")
-        legacy = disposition or side
+        # Si la disposición antigua solo decía «hacia un lado», conserva
+        # el lado concreto que venía en el segundo campo.
+        folded_disposition = disposition.casefold()
+        has_specific_direction = any(
+            token in folded_disposition
+            for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "delante", "adelante")
+        )
+        legacy = disposition if has_specific_direction or not side else side
         if legacy:
             folded = legacy.casefold()
             replacements = (
