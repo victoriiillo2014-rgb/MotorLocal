@@ -184,5 +184,5 @@ def test_parses_highlight_tones_and_predominant_color():
         catalogs,
     )
     assert result["Color"] == "Mechas"
-    assert result["Tonos de las mechas"] == "Rubio miel"
+    assert result["Tonos de las mechas"] == "Rubio miel; Cobrizo"
     assert result["Color predominante"] == "Rubio miel"
