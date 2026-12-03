@@ -192,3 +192,5 @@ def test_multiple_exact_hair_fall_locations_are_preserved():
     value = "Sobre el hombro izquierdo de la imagen; Por la espalda"
     attrs = normalize_attributes({"Peinado": "Suelto", "Ubicación exacta de la caída": value})
     assert attrs["Ubicación exacta de la caída"] == value
+
+# Regression coverage for combined hair-fall locations and the renamed back direction.
