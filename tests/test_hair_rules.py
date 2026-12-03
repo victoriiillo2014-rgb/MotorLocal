@@ -183,9 +183,31 @@ def test_color_normalization_keeps_applicable_mecha_details():
     assert attrs["Color predominante"] == "Rubio miel"
 
 
-def test_legacy_back_direction_is_renamed_to_back_of_head_or_back():
+def test_legacy_back_direction_is_renamed_to_back():
     attrs = normalize_attributes({"Dirección de la caída": "Hacia atrás (por detrás)"})
-    assert attrs["Dirección de la caída"] == "Hacia la espalda"
+    assert attrs["Dirección de la caída"] == "Por la espalda"
+
+
+def test_hair_fall_direction_can_combine_front_side_and_back():
+    attrs = normalize_attributes({
+        "Dirección de la caída": (
+            "Por delante · lado izquierdo de la imagen; Por la espalda"
+        )
+    })
+    assert attrs["Dirección de la caída"] == (
+        "Por delante · lado izquierdo de la imagen; Por la espalda"
+    )
+
+
+def test_legacy_front_side_and_back_description_migrates_to_multiple_choices():
+    attrs = normalize_attributes({
+        "Dirección de la caída": (
+            "La parte delantera cae por la derecha y el resto por la espalda"
+        )
+    })
+    assert attrs["Dirección de la caída"] == (
+        "Por delante · lado derecho de la imagen; Por la espalda"
+    )
 
 
 def test_multiple_exact_hair_fall_locations_are_preserved():
