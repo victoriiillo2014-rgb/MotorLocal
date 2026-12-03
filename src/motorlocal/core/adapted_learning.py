@@ -16,6 +16,8 @@ from motorlocal.core.catalog_loader import load_catalog
 CATALOG_FILES = {
     "Color": "colores.json",
     "Tono fantasía": "tonos_fantasia.json",
+    "Tonos de las mechas": "colores_mechas.json",
+    "Color predominante": "colores_predominantes.json",
     "Longitud": "longitudes.json",
     "Textura": "texturas.json",
     "Tipo de flequillo": "flequillos.json",
@@ -32,6 +34,8 @@ CATALOG_FILES = {
 FIELD_ALIASES = {
     "Color": ("color", "tono"),
     "Tono fantasía": ("tono fantasía", "tono de fantasía", "tonalidad fantasía"),
+    "Tonos de las mechas": ("tonos de las mechas", "colores de las mechas", "mechas"),
+    "Color predominante": ("color predominante", "tono predominante", "color principal"),
     "Longitud": ("longitud", "largo", "largura"),
     "Textura": ("textura",),
     "Tipo de flequillo": ("flequillo", "tipo de flequillo"),
@@ -98,9 +102,10 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "o «Trenzado» como valores de Peinado. Si el pelo es «Suelto», no rellenes los "
         "detalles de coleta, trenza ni moño. Conserva combinaciones reales cuando proceda "
         "(por ejemplo, un recogido con trenzas). Distingue ausencia de falta de visibilidad.",
-        "Si el color es Fantasía, añade obligatoriamente otra línea «Tono fantasía: valor» "
-        "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
-        "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
+        "Si el color es Fantasía, añade «Tono fantasía: valor» y elige el tono más concreto posible. "
+        "Si el tono es «Combinación de varios tonos», añade «Color predominante: valor» con el tono que más superficie ocupa. "
+        "Si el color es Mechas, añade «Tonos de las mechas: valores» y «Color predominante: valor» cuando se distingan. "
+        "No confundas el color base con los tonos de las mechas. Si un dato no se distingue, escribe «No determinable».",
         "Analiza hacia dónde cae realmente el cabello; no describas aquí la raya ni la partición, que son un dato independiente. "
         "Añade una única categoría «Dirección de la caída» para cualquier peinado cuando la dirección sea visible: pelo suelto, coleta, trenza, moño o recogido. "
         "Por ejemplo, dos trenzas boxeadoras pueden caer hacia ambos lados; una coleta puede caer hacia delante, atrás o a un lado. "
