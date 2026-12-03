@@ -330,24 +330,127 @@ class Updater:
         return answer['yes']
 
     def handoff_updater_replacement(self, staged_exe, root_folder, resume_mode="motor"):
+        """Replace the running one-file updater through a hidden PowerShell handoff.
+
+        The helper waits for this process to exit, swaps only the updater EXE,
+        starts the replacement, and restores the previous EXE if startup fails.
+        MotorLocal's shared _internal directory and all user data stay untouched.
+        """
+        import base64
+
         current = Path(sys.executable).resolve()
-        replacement = current.with_name(current.stem + '.nuevo.exe')
-        shutil.copy2(staged_exe, replacement)
-        helper = current.with_name(current.stem + '-sustituir.cmd')
-        script = '@echo off\r\nsetlocal\r\n'
-        script += 'set "TARGET=' + str(current) + '"\r\n'
-        script += 'set "SOURCE=' + str(replacement) + '"\r\n'
-        script += 'set "PID=' + str(os.getpid()) + '"\r\n'
-        script += ':waitloop\r\ntasklist /FI "PID eq %PID%" | findstr %PID% >NUL\r\n'
-        script += 'if not errorlevel 1 (timeout /t 1 /nobreak >NUL & goto waitloop)\r\n'
-        script += 'copy /Y "%SOURCE%" "%TARGET%.replacement" >NUL\r\n'
-        script += 'if errorlevel 1 goto failed\r\nmove /Y "%TARGET%.replacement" "%TARGET%" >NUL\r\n'
-        resume_flag = "--resume-updater" if resume_mode == "updater" else "--resume-update"
-        script += 'start "" "%TARGET%" ' + resume_flag + ' --root "' + str(root_folder) + '"\r\ndel "%~f0"\r\nexit /b 0\r\n'
-        script += ':failed\r\necho No se pudo sustituir el actualizador.\r\npause\r\n'
-        helper.write_text(script, encoding='utf-8')
-        subprocess.Popen(['cmd.exe', '/c', 'start', '', str(helper)], cwd=str(current.parent), close_fds=True)
-        self.root.after(300, self.root.destroy)
+        replacement = current.with_name(current.stem + ".nuevo.exe")
+        backup = current.with_name(current.stem + ".anterior.exe")
+        helper_path = None
+        try:
+            # Remove leftovers from an interrupted previous attempt; never keep
+            # a growing collection of updater versions beside the real EXE.
+            replacement.unlink(missing_ok=True)
+            shutil.copy2(staged_exe, replacement)
+            if digest(replacement) != digest(staged_exe):
+                raise RuntimeError("La copia temporal del actualizador no supera la verificación SHA-256.")
+
+            def encoded(value):
+                return base64.b64encode(str(value).encode("utf-8")).decode("ascii")
+
+            resume_flag = "--resume-updater" if resume_mode == "updater" else "--resume-update"
+            values = {
+                "TARGET_B64": encoded(current),
+                "SOURCE_B64": encoded(replacement),
+                "BACKUP_B64": encoded(backup),
+                "ROOT_B64": encoded(Path(root_folder).resolve()),
+                "PID_VALUE": str(os.getpid()),
+                "RESUME_FLAG": resume_flag,
+            }
+            script = r"""
+$ErrorActionPreference = 'Stop'
+function Decode-Path([string]$value) {
+    return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($value))
+}
+$target = Decode-Path 'TARGET_B64'
+$source = Decode-Path 'SOURCE_B64'
+$backup = Decode-Path 'BACKUP_B64'
+$root = Decode-Path 'ROOT_B64'
+$pidToWait = [int]PID_VALUE
+$resumeFlag = 'RESUME_FLAG'
+$newProcess = $null
+while (Get-Process -Id $pidToWait -ErrorAction SilentlyContinue) {
+    Start-Sleep -Milliseconds 400
+}
+try {
+    if (Test-Path -LiteralPath $backup) {
+        Remove-Item -LiteralPath $backup -Force
+    }
+    Move-Item -LiteralPath $target -Destination $backup
+    Move-Item -LiteralPath $source -Destination $target
+    $argumentLine = $resumeFlag + ' --root "' + $root + '"'
+    $newProcess = Start-Process -FilePath $target -ArgumentList $argumentLine -PassThru
+    Start-Sleep -Seconds 4
+    if (-not $newProcess -or $newProcess.HasExited) {
+        throw 'La nueva versión del actualizador no ha conseguido arrancar.'
+    }
+    Remove-Item -LiteralPath $backup -Force
+} catch {
+    if ($newProcess -and -not $newProcess.HasExited) {
+        Stop-Process -Id $newProcess.Id -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $target) {
+        Remove-Item -LiteralPath $target -Force
+    }
+    if (Test-Path -LiteralPath $backup) {
+        Move-Item -LiteralPath $backup -Destination $target
+        try {
+            $argumentLine = $resumeFlag + ' --root "' + $root + '"'
+            Start-Process -FilePath $target -ArgumentList $argumentLine
+        } catch {}
+    }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(
+            ('No se pudo renovar el actualizador. Se ha intentado restaurar la versión anterior.' + [Environment]::NewLine + $_.Exception.Message),
+            'MotorLocal · Actualizador',
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Error
+        ) | Out-Null
+    } catch {}
+} finally {
+    if (Test-Path -LiteralPath $source) {
+        Remove-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $PSCommandPath) {
+        Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
+    }
+}
+"""
+            for key, value in values.items():
+                script = script.replace(key, value)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".ps1",
+                prefix="motorlocal-updater-", delete=False
+            ) as helper:
+                helper.write(script)
+                helper_path = Path(helper.name)
+
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            subprocess.Popen(
+                [
+                    "powershell.exe", "-NoProfile", "-NonInteractive",
+                    "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
+                    "-File", str(helper_path),
+                ],
+                cwd=str(current.parent),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                creationflags=flags,
+            )
+            self.root.after(300, self.root.destroy)
+        except Exception:
+            replacement.unlink(missing_ok=True)
+            if helper_path is not None:
+                helper_path.unlink(missing_ok=True)
+            raise
     def ui(self, percent, status):
         def apply():
             self.progress.set(max(0, min(100, percent))); self.percent.set(f"{int(percent)} %"); self.status.set(status)
