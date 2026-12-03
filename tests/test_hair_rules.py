@@ -127,3 +127,10 @@ def test_general_updo_can_retain_a_detected_braid_detail():
     assert is_field_applicable("Trenza", attrs)
     assert attrs["Trenza"] == "Doble"
     assert attrs["Partición"] == "Raya central"
+
+
+def test_fantasy_tone_field_only_appears_for_fantasy_color():
+    assert is_field_applicable("Tono fantasía", {"Color": "Fantasía"})
+    assert is_field_applicable("Tono fantasía", {"Color": "Fantasia"})
+    assert not is_field_applicable("Tono fantasía", {"Color": "Castaño oscuro"})
+    assert not is_field_applicable("Tono fantasía", {})
