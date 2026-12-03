@@ -1,0 +1,194 @@
+{
+  "catalog_id": "hair_colores_predominantes",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Negro"
+    },
+    {
+      "id": "item_002",
+      "label": "Negro azulado"
+    },
+    {
+      "id": "item_003",
+      "label": "Castaño muy oscuro"
+    },
+    {
+      "id": "item_004",
+      "label": "Castaño oscuro"
+    },
+    {
+      "id": "item_005",
+      "label": "Castaño medio"
+    },
+    {
+      "id": "item_006",
+      "label": "Castaño claro"
+    },
+    {
+      "id": "item_007",
+      "label": "Rubio oscuro"
+    },
+    {
+      "id": "item_008",
+      "label": "Rubio medio"
+    },
+    {
+      "id": "item_009",
+      "label": "Rubio claro"
+    },
+    {
+      "id": "item_010",
+      "label": "Rubio dorado"
+    },
+    {
+      "id": "item_011",
+      "label": "Rubio ceniza"
+    },
+    {
+      "id": "item_012",
+      "label": "Rubio platino"
+    },
+    {
+      "id": "item_013",
+      "label": "Rubio beige"
+    },
+    {
+      "id": "item_014",
+      "label": "Rubio miel"
+    },
+    {
+      "id": "item_015",
+      "label": "Rubio cobrizo"
+    },
+    {
+      "id": "item_016",
+      "label": "Pelirrojo"
+    },
+    {
+      "id": "item_017",
+      "label": "Cobrizo"
+    },
+    {
+      "id": "item_018",
+      "label": "Caoba"
+    },
+    {
+      "id": "item_019",
+      "label": "Gris"
+    },
+    {
+      "id": "item_020",
+      "label": "Blanco"
+    },
+    {
+      "id": "item_021",
+      "label": "Canoso"
+    },
+    {
+      "id": "item_022",
+      "label": "Rosa pastel"
+    },
+    {
+      "id": "item_023",
+      "label": "Rosa chicle"
+    },
+    {
+      "id": "item_024",
+      "label": "Rosa neón"
+    },
+    {
+      "id": "item_025",
+      "label": "Fucsia"
+    },
+    {
+      "id": "item_026",
+      "label": "Magenta"
+    },
+    {
+      "id": "item_027",
+      "label": "Lila"
+    },
+    {
+      "id": "item_028",
+      "label": "Lavanda"
+    },
+    {
+      "id": "item_029",
+      "label": "Violeta"
+    },
+    {
+      "id": "item_030",
+      "label": "Morado"
+    },
+    {
+      "id": "item_031",
+      "label": "Azul pastel"
+    },
+    {
+      "id": "item_032",
+      "label": "Azul cielo"
+    },
+    {
+      "id": "item_033",
+      "label": "Azul eléctrico"
+    },
+    {
+      "id": "item_034",
+      "label": "Azul turquesa"
+    },
+    {
+      "id": "item_035",
+      "label": "Turquesa"
+    },
+    {
+      "id": "item_036",
+      "label": "Verde menta"
+    },
+    {
+      "id": "item_037",
+      "label": "Verde pastel"
+    },
+    {
+      "id": "item_038",
+      "label": "Verde neón"
+    },
+    {
+      "id": "item_039",
+      "label": "Verde esmeralda"
+    },
+    {
+      "id": "item_040",
+      "label": "Amarillo"
+    },
+    {
+      "id": "item_041",
+      "label": "Naranja"
+    },
+    {
+      "id": "item_042",
+      "label": "Coral"
+    },
+    {
+      "id": "item_043",
+      "label": "Rojo intenso"
+    },
+    {
+      "id": "item_044",
+      "label": "Gris plata"
+    },
+    {
+      "id": "item_045",
+      "label": "Plateado"
+    },
+    {
+      "id": "item_046",
+      "label": "Dorado"
+    },
+    {
+      "id": "item_047",
+      "label": "Arcoíris"
+    }
+  ]
+}
