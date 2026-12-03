@@ -147,3 +147,42 @@ def test_direction_parser_handles_boxer_braids_and_legacy_side_alias():
     assert result["Ubicación exacta de la caída"] == (
         "Las dos trenzas caen por delante sobre ambos hombros"
     )
+
+
+
+def test_parses_fantasy_combination_with_predominant_color():
+    from motorlocal.core.adapted_learning import parse_adapted_response
+
+    catalogs = {
+        **CATALOGS,
+        "Tono fantasía": ["Rosa pastel", "Combinación de varios tonos"],
+        "Color predominante": ["Azul eléctrico", "Rosa pastel", "Violeta"],
+    }
+    result = parse_adapted_response(
+        "Color: Fantasía\n"
+        "Tono fantasía: Combinación de varios tonos\n"
+        "Color predominante: Azul eléctrico",
+        catalogs,
+    )
+    assert result["Color"] == "Fantasía"
+    assert result["Tono fantasía"] == "Combinación de varios tonos"
+    assert result["Color predominante"] == "Azul eléctrico"
+
+
+def test_parses_highlight_tones_and_predominant_color():
+    from motorlocal.core.adapted_learning import parse_adapted_response
+
+    catalogs = {
+        **CATALOGS,
+        "Tonos de las mechas": ["Rubio miel", "Cobrizo", "Caramelo"],
+        "Color predominante": ["Rubio miel", "Cobrizo", "Caramelo"],
+    }
+    result = parse_adapted_response(
+        "Color: Mechas\n"
+        "Tonos de las mechas: Rubio miel y cobrizo\n"
+        "Color predominante: Rubio miel",
+        catalogs,
+    )
+    assert result["Color"] == "Mechas"
+    assert result["Tonos de las mechas"] == "Rubio miel"
+    assert result["Color predominante"] == "Rubio miel"
