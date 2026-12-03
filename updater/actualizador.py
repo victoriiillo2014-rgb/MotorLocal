@@ -187,6 +187,31 @@ def extract_verified_package(archive_path, stage, files):
                 )
 
 
+def preserve_latest_zip(zip_path, app_dir, manifest):
+    """Conserva una sola copia ZIP verificada, igual que el actualizador del Cambiador."""
+    backup_dir = Path(app_dir) / "Datos" / "Actualizador" / "CopiasZIP"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    destination = backup_dir / "MotorLocal-Actualizacion-ultimo.zip"
+    temporary = backup_dir / "MotorLocal-Actualizacion-ultimo.zip.tmp"
+    shutil.copy2(zip_path, temporary)
+    os.replace(temporary, destination)
+    for old_zip in backup_dir.glob("MotorLocal-Actualizacion-*.zip"):
+        if old_zip != destination:
+            old_zip.unlink(missing_ok=True)
+    package = manifest["package"]
+    metadata = {
+        "commit": manifest.get("commit"),
+        "version": manifest.get("version"),
+        "sha256": package["sha256"],
+        "size": package["size"],
+        "saved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    metadata_tmp = backup_dir / "informacion-motorlocal.json.tmp"
+    metadata_tmp.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(metadata_tmp, backup_dir / "informacion-motorlocal.json")
+    return destination
+
+
 def find_motor_executable(root):
     root = Path(root).resolve()
     for candidate in (root / APP_NAME, root / "Instalacion" / APP_NAME, root / "Instalación" / APP_NAME, root / "MotorLocal" / APP_NAME):
@@ -508,6 +533,8 @@ try {
             stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
+            # Igual que Cambiador: mantener solo el último ZIP verificado, no una copia por versión.
+            preserve_latest_zip(zip_path, target, manifest)
             selected_files = select_files_for_mode(files, "motor")
             state_dir.mkdir(parents=True, exist_ok=True)
             previous = {}
