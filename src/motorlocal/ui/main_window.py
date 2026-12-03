@@ -14,6 +14,9 @@ from motorlocal.core.image_importer import ImageImporter
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
 from motorlocal.core.hair_rules import PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
+from motorlocal.core.adapted_learning import (
+    load_learning_catalogs, parse_adapted_response, prepare_adapted_package,
+)
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
@@ -427,6 +430,86 @@ class MainWindow(QMainWindow):
         notes_row.addWidget(QLabel("Notas"))
         notes_row.addWidget(notes, 1)
         dialog_layout.addLayout(notes_row)
+
+        # Aprendizaje adaptado: el análisis se realiza fuera de MotorLocal.
+        # Aquí solo se prepara el paquete y se relaciona el texto pegado con el catálogo.
+        adapted_box = QGroupBox("Aprendizaje adaptado")
+        adapted_layout = QVBoxLayout(adapted_box)
+        adapted_actions = QHBoxLayout()
+        adapted_button = QPushButton("Adaptado · Preparar foto y mensaje")
+        adapted_button.setToolTip(
+            "Crea una carpeta con la foto original, el recorte de pelo y el prompt completo."
+        )
+        adapted_status = QLabel("Prepara el paquete, envíame las imágenes y pega aquí mi respuesta.")
+        adapted_status.setWordWrap(True)
+        adapted_actions.addWidget(adapted_button)
+        adapted_actions.addWidget(adapted_status, 1)
+        adapted_layout.addLayout(adapted_actions)
+        adapted_response = QPlainTextEdit()
+        adapted_response.setPlaceholderText(
+            "Pega aquí el análisis recibido. Ejemplos: «Flequillo recto», "
+            "«Textura ondulada», «Coleta alta»..."
+        )
+        adapted_response.setMaximumHeight(105)
+        adapted_layout.addWidget(adapted_response)
+        interpret_button = QPushButton("Interpretar respuesta y marcar casillas")
+        adapted_layout.addWidget(interpret_button)
+        dialog_layout.addWidget(adapted_box)
+
+        def prepare_adapted():
+            try:
+                folder = prepare_adapted_package(
+                    self.root, original_path, crop_path, catalog_dir
+                )
+                adapted_status.setText(
+                    f"Paquete creado: {folder} · Adjunta foto_original y recorte_pelo "
+                    "junto con mensaje.txt al análisis."
+                )
+                QMessageBox.information(
+                    dialog, "Paquete adaptado preparado",
+                    "Se ha creado una carpeta con la fotografía original, el recorte de pelo "
+                    "y el mensaje completo. Abre esa carpeta y comparte aquí las imágenes "
+                    "junto con el contenido de mensaje.txt."
+                )
+            except Exception as exc:
+                QMessageBox.critical(dialog, "No se pudo preparar el análisis", str(exc))
+
+        def import_adapted_response():
+            try:
+                catalogs = load_learning_catalogs(catalog_dir)
+                attributes = parse_adapted_response(adapted_response.toPlainText(), catalogs)
+                if not attributes:
+                    QMessageBox.warning(
+                        dialog, "No se encontraron características",
+                        "No he encontrado parejas de categoría y valor que coincidan "
+                        "con el catálogo. Comprueba que has pegado el análisis completo."
+                    )
+                    return
+                applied = []
+                for field_name, value in attributes.items():
+                    combo = fields.get(field_name)
+                    if combo is None:
+                        continue
+                    index = combo.findText(value, Qt.MatchFlag.MatchFixedString)
+                    if index >= 0:
+                        combo.setCurrentIndex(index)
+                        applied.append(f"{field_name}: {value}")
+                update_category_visibility()
+                adapted_status.setText(
+                    f"Casillas identificadas: {len(applied)} · Revisa el formulario antes de guardar."
+                )
+                QMessageBox.information(
+                    dialog, "Análisis interpretado",
+                    "MotorLocal ha marcado estas características:\n\n"
+                    + "\n".join(applied)
+                    + "\n\nRevisa las selecciones y pulsa Guardar para incorporarlas al aprendizaje."
+                )
+            except Exception as exc:
+                QMessageBox.critical(dialog, "No se pudo interpretar la respuesta", str(exc))
+
+        adapted_button.clicked.connect(prepare_adapted)
+        interpret_button.clicked.connect(import_adapted_response)
+
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
         )
