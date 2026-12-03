@@ -115,3 +115,12 @@ def test_imports_google_hair_fall_fields_with_full_location_text():
         "llegando por debajo del pecho, mientras que el resto cae hacia atrás por la "
         "espalda hasta media espalda"
     )
+
+
+def test_google_prompt_keeps_parting_independent_of_hairstyle():
+    from motorlocal.core.adapted_learning import build_adapted_prompt
+
+    prompt = build_adapted_prompt(CATALOGS)
+    assert "puede aparecer con casi cualquier peinado" in prompt
+    assert "también con coletas, moños o dos trenzas" in prompt
+    assert "Si el pelo es «Suelto», no rellenes los detalles" in prompt
