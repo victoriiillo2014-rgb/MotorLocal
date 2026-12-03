@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from motorlocal.ui.window_utils import center_dialog_on_parent
 from motorlocal.core.hair_exam import run_local_hair_exam
 from motorlocal.core.catalog_loader import load_catalog
-from motorlocal.core.hair_rules import FIELDS, PARENT_OPTIONS, normalize_attributes, is_field_applicable, filtered_options
+from motorlocal.core.hair_rules import FALL_LOCATION_OPTIONS, FIELDS, PARENT_OPTIONS, normalize_attributes, is_field_applicable, filtered_options
 
 
 class ExamWorker(QThread):
@@ -206,6 +206,7 @@ class ExamResultDialog(QDialog):
                 catalogs[field_name] = []
         catalogs.update(PARENT_OPTIONS)
         # La dirección de caída es un único dato, independiente de la raya.
+        catalogs["Ubicación exacta de la caída"] = list(FALL_LOCATION_OPTIONS)
         catalogs["Dirección de la caída"] = [
             "Hacia la izquierda de la imagen",
             "Hacia la derecha de la imagen",
