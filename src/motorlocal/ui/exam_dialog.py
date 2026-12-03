@@ -246,6 +246,10 @@ class ExamResultDialog(QDialog):
                         lambda checked, current=check, group=checks:
                         _keep_one_side_choice(group, current, checked)
                     )
+                    check.toggled.connect(
+                        lambda checked, value=token, field_name=field:
+                        self._side_choice_changed(field_name, value, checked)
+                    )
                 values_layout.addStretch(1)
             elif tokens and predicted.casefold() not in {
                 "no identificado", "no especificado", "no especificada"
@@ -338,6 +342,12 @@ class ExamResultDialog(QDialog):
         center_dialog_on_parent(self, parent)
         # El resultado del examen se abre maximizado para que no se oculten columnas.
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
+
+    def _side_choice_changed(self, field_name: str, value: str, checked: bool):
+        """Guarda la elección manual del lado como una corrección del examen."""
+        if checked:
+            self.correction_boxes[field_name].setCurrentText(value)
+            self.status_boxes[field_name].setCurrentText("Incorrecto")
 
     def _set_all_status(self, label: str):
         """Aplica un veredicto a todos los campos; cada uno sigue siendo editable."""
