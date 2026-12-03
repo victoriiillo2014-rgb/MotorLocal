@@ -188,3 +188,39 @@ def test_prepare_rolling_backup_does_not_destroy_last_good_backup(tmp_path):
 
 def test_manifest_url_uses_distribution_branch():
     assert MANIFEST_URL == f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
+
+
+def test_motor_update_excludes_the_updater_executable():
+    from updater.actualizador import UPDATER_REL, select_files_for_mode
+
+    files = {
+        "MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5),
+        UPDATER_REL: (Path(UPDATER_REL), sha(b"updater"), 7),
+    }
+    selected = select_files_for_mode(files, "motor")
+    assert set(selected) == {"MotorLocal.exe"}
+
+
+def test_updater_only_mode_selects_only_the_updater_executable():
+    from updater.actualizador import UPDATER_REL, select_files_for_mode
+
+    files = {
+        "MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5),
+        UPDATER_REL: (Path(UPDATER_REL), sha(b"updater"), 7),
+    }
+    selected = select_files_for_mode(files, "updater")
+    assert set(selected) == {UPDATER_REL}
+
+
+def test_updater_only_mode_requires_updater_in_package():
+    from updater.actualizador import select_files_for_mode
+
+    with pytest.raises(RuntimeError, match="no contiene el actualizador"):
+        select_files_for_mode({"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5)}, "updater")
+
+
+def test_unknown_update_mode_is_rejected():
+    from updater.actualizador import select_files_for_mode
+
+    with pytest.raises(RuntimeError, match="no válido"):
+        select_files_for_mode({}, "everything")
