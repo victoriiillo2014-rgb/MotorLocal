@@ -9,7 +9,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from motorlocal.core.hair_rules import PARENT_OPTIONS, normalize_attributes
+from motorlocal.core.hair_rules import FALL_LOCATION_OPTIONS, PARENT_OPTIONS, normalize_attributes
 from motorlocal.core.catalog_loader import load_catalog
 
 
@@ -62,6 +62,7 @@ def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
         catalog = load_catalog(catalog_dir / filename)
         catalogs[field] = [item["label"] for item in catalog["items"]]
     catalogs.update(PARENT_OPTIONS)
+    catalogs["Ubicación exacta de la caída"] = list(FALL_LOCATION_OPTIONS)
     catalogs["Dirección de la caída"] = [
         "Hacia la izquierda de la imagen",
         "Hacia la derecha de la imagen",
