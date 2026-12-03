@@ -540,6 +540,7 @@ class MainWindow(QMainWindow):
             """Desplegable con casillas: permite combinar varias ubicaciones."""
             def __init__(self, options, parent=None):
                 super().__init__(parent)
+                self._keep_open = False
                 self.setEditable(True)
                 self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
                 self.setPlaceholderText("Selecciona una o varias ubicaciones")
@@ -555,7 +556,14 @@ class MainWindow(QMainWindow):
                 self.lineEdit().setPlaceholderText("Selecciona varias ubicaciones")
                 self.setMinimumHeight(30)
 
+            def hidePopup(self):
+                if self._keep_open:
+                    self._keep_open = False
+                    return
+                super().hidePopup()
+
             def _toggle_option(self, index):
+                self._keep_open = True
                 item = self._model.itemFromIndex(index)
                 if item is None:
                     return
@@ -569,6 +577,7 @@ class MainWindow(QMainWindow):
                     for i in range(self._model.rowCount())
                     if self._model.item(i).checkState() == Qt.CheckState.Checked
                 ]
+                self.setCurrentIndex(-1)
                 self.lineEdit().setText("; ".join(selected))
 
             def selected_values(self):
