@@ -28,9 +28,11 @@ jobs:
         id: updater
         shell: pwsh
         run: |
-          $base = "${{ github.event.pull_request.base.sha }}"
-          if (" ${{ github.event_name }}" -ne " pull_request" -or !$base) {
-            $base = "${{ github.event.before }}"
+          $eventName = '${{ github.event_name }}'
+          if ($eventName -eq 'pull_request') {
+            $base = '${{ github.event.pull_request.base.sha }}'
+          } else {
+            $base = '${{ github.event.before }}'
           }
           if (!$base -or $base -match '^0+        uses: actions/setup-python@v6
         with:
@@ -69,7 +71,7 @@ jobs:
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
       - name: Compilar actualizador portable (solo cuando cambia su código)
-        if: steps.updater.outputs.changed == 'True'
+        if: steps.updater.outputs.changed == 'true'
         shell: pwsh
         run: |
           (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
@@ -88,7 +90,7 @@ jobs:
           } | ConvertTo-Json -Depth 5 | Set-Content 'dist\updater-metadata.json' -Encoding utf8
 
       - name: Recuperar el actualizador portable estable (sin recompilarlo)
-        if: steps.updater.outputs.changed != 'True'
+        if: steps.updater.outputs.changed != 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force 'dist\updater' | Out-Null
@@ -137,7 +139,7 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $stableUpdater = Get-Content "dist\\updater-metadata.json" -Raw | ConvertFrom-Json -AsHashtable
+          $stableUpdater = Get-Content "dist\updater-metadata.json" -Raw | ConvertFrom-Json -AsHashtable
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -217,20 +219,21 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
-
       - name: Publicar el paquete portable del actualizador cuando cambia
-        if: github.ref == 'refs/heads/main' && steps.updater.outputs.changed == 'True' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        if: github.ref == 'refs/heads/main' && steps.updater.outputs.changed == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: latest
           name: MotorLocal - Última versión
           overwrite_files: true
           files: dist/MotorLocal-Actualizador-portable.zip
+            dist/updater/MotorLocal-Actualizador.exe
  -or !(git cat-file -e "$base^{commit}" 2>$null)) {
-            $base = (git rev-parse HEAD^).Trim()
+            $changed = $true
+          } else {
+            $changed = (@(git diff --name-only $base '${{ github.sha }}' -- updater/actualizador.py).Count -gt 0)
           }
-          $changed = @(git diff --name-only $base "${{ github.sha }}" -- updater/actualizador.py)
-          "changed=$([bool]$changed.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "changed=$($changed.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Preparar Python
         uses: actions/setup-python@v6
         with:
@@ -268,26 +271,13 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "actualziacionexitosa.txt" "dist\MotorLocal\actualziacionexitosa.txt" -Force
-      - name: Recuperar el actualizador estable sin recompilarlo
+      - name: Compilar nuevo actualizador independiente
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force 'dist\updater' | Out-Null
-          $release = 'https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest'
-          Invoke-WebRequest "$release/manifest.json" -OutFile 'dist\updater\manifest-estable.json'
-          Invoke-WebRequest "$release/MotorLocal-Actualizador.exe" -OutFile 'dist\updater\MotorLocal-Actualizador.exe'
-          $previous = Get-Content 'dist\updater\manifest-estable.json' -Raw | ConvertFrom-Json
-          $stable = $previous.updater
-          if (!$stable -or !$stable.sha256 -or !$stable.size -or !$stable.commit) {
-            throw 'El manifiesto publicado no contiene los datos del actualizador estable.'
-          }
-          $exe = Get-Item 'dist\updater\MotorLocal-Actualizador.exe'
-          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne $stable.sha256 -or [int64]$exe.Length -ne [int64]$stable.size) {
-            throw 'El actualizador descargado no coincide con el SHA-256/tamaño del manifiesto estable.'
-          }
+          (Get-Content 'updater\actualizador.py' -Raw).Replace('__BUILD_COMMIT__', '${{ github.sha }}') | Set-Content 'updater\actualizador.py' -Encoding utf8
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name MotorLocal-Actualizador --distpath 'dist\updater' updater\actualizador.py
           New-Item -ItemType Directory -Force 'dist\MotorLocal\Actualizador' | Out-Null
-          Copy-Item $exe.FullName 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
-          $stable | ConvertTo-Json -Depth 10 | Set-Content 'dist\updater\updater-estable.json' -Encoding utf8
+          Copy-Item 'dist\updater\MotorLocal-Actualizador.exe' 'dist\MotorLocal\Actualizador\MotorLocal-Actualizador.exe' -Force
       - name: Crear ZIP y manifiesto de distribución verificable
         shell: pwsh
         run: |
@@ -313,7 +303,8 @@ jobs:
           Compress-Archive -Path "$packageRoot\*" -DestinationPath "dist\MotorLocal-Windows.zip" -Force
           $zip = Get-Item "dist\MotorLocal-Windows.zip"
           $zipHash = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
-          $stableUpdater = Get-Content "dist\\updater\\updater-estable.json" -Raw | ConvertFrom-Json -AsHashtable
+          $updaterExe = Get-Item "dist\\updater\\MotorLocal-Actualizador.exe"
+          $updaterHash = (Get-FileHash $updaterExe.FullName -Algorithm SHA256).Hash.ToLower()
           $manifest = @{
             repository = "victoriiillo2014-rgb/MotorLocal"
             commit = "${{ github.sha }}"
@@ -323,7 +314,12 @@ jobs:
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
-            updater = $stableUpdater
+            updater = @{
+              commit = "${{ github.sha }}"
+              sha256 = $updaterHash
+              size = [int64]$updaterExe.Length
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Actualizador.exe"
+            }
             files = $files
           }
           $manifest | ConvertTo-Json -Depth 10 | Set-Content "dist\manifest.json" -Encoding utf8
@@ -393,3 +389,4 @@ jobs:
           files: |
             dist/MotorLocal-Windows.zip
             dist/manifest.json
+            dist/updater/MotorLocal-Actualizador.exe
