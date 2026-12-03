@@ -93,8 +93,14 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Revisa todas las categorías siguientes, una por una. No inventes características "
         "ni valores que no estén en el catálogo. Si algo no se distingue, escribe «No determinable».",
         "Cuando detectes flequillo, indica primero si hay flequillo y después su tipo. "
-        "Haz lo mismo con capas/degradado y accesorios. Si detectas coleta, trenza o moño, "
-        "indica el tipo correspondiente. Distingue ausencia de falta de visibilidad.",
+        "Haz lo mismo con capas/degradado y accesorios. "
+        "En «Peinado» indica la categoría principal: «Suelto», «Coleta», «Trenza», «Moño» "
+        "u otro estilo general del catálogo. Si eliges «Coleta», «Trenza» o «Moño», "
+        "rellena también únicamente su categoría de detalle correspondiente con el tipo "
+        "(por ejemplo, Coleta: Alta o Trenza: Doble). No repitas «Coleta alta», «Moño bajo» "
+        "o «Trenzado» como valores de Peinado. Si el pelo es «Suelto», no rellenes los "
+        "detalles de coleta, trenza ni moño. Conserva combinaciones reales cuando proceda "
+        "(por ejemplo, un recogido con trenzas). Distingue ausencia de falta de visibilidad.",
         "Si el color es Fantasía, añade obligatoriamente otra línea «Tono fantasía: valor» "
         "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
         "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
@@ -108,7 +114,9 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "solo cuando corresponda a una caída lateral visible. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
         "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
-        "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición». "
+        "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición» "
+        "y puede aparecer con casi cualquier peinado, también con coletas, moños o dos trenzas; "
+        "indícala siempre que sea visible, sin deducirla cuando no se vea. "
         "Devuelve una línea por característica con este formato exacto: "
         "«Categoría: valor». Usa los nombres de categoría y valores del catálogo. "
         "No añadas explicaciones entre las líneas.",
