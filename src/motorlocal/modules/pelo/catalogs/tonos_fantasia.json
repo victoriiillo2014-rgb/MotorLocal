@@ -1,0 +1,118 @@
+{
+  "catalog_id": "hair_tonos_fantasia",
+  "version": 1,
+  "items": [
+    {
+      "id": "item_001",
+      "label": "Rosa pastel"
+    },
+    {
+      "id": "item_002",
+      "label": "Rosa chicle"
+    },
+    {
+      "id": "item_003",
+      "label": "Rosa neón"
+    },
+    {
+      "id": "item_004",
+      "label": "Fucsia"
+    },
+    {
+      "id": "item_005",
+      "label": "Magenta"
+    },
+    {
+      "id": "item_006",
+      "label": "Lila"
+    },
+    {
+      "id": "item_007",
+      "label": "Lavanda"
+    },
+    {
+      "id": "item_008",
+      "label": "Violeta"
+    },
+    {
+      "id": "item_009",
+      "label": "Morado"
+    },
+    {
+      "id": "item_010",
+      "label": "Azul pastel"
+    },
+    {
+      "id": "item_011",
+      "label": "Azul cielo"
+    },
+    {
+      "id": "item_012",
+      "label": "Azul eléctrico"
+    },
+    {
+      "id": "item_013",
+      "label": "Azul turquesa"
+    },
+    {
+      "id": "item_014",
+      "label": "Turquesa"
+    },
+    {
+      "id": "item_015",
+      "label": "Verde menta"
+    },
+    {
+      "id": "item_016",
+      "label": "Verde pastel"
+    },
+    {
+      "id": "item_017",
+      "label": "Verde neón"
+    },
+    {
+      "id": "item_018",
+      "label": "Verde esmeralda"
+    },
+    {
+      "id": "item_019",
+      "label": "Amarillo"
+    },
+    {
+      "id": "item_020",
+      "label": "Naranja"
+    },
+    {
+      "id": "item_021",
+      "label": "Coral"
+    },
+    {
+      "id": "item_022",
+      "label": "Rojo intenso"
+    },
+    {
+      "id": "item_023",
+      "label": "Blanco"
+    },
+    {
+      "id": "item_024",
+      "label": "Gris plata"
+    },
+    {
+      "id": "item_025",
+      "label": "Plateado"
+    },
+    {
+      "id": "item_026",
+      "label": "Dorado"
+    },
+    {
+      "id": "item_027",
+      "label": "Arcoíris"
+    },
+    {
+      "id": "item_028",
+      "label": "Combinación de varios tonos"
+    }
+  ]
+}
