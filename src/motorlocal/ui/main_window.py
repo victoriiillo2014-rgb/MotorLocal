@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 import json
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
 from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
 from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
@@ -528,25 +528,78 @@ class MainWindow(QMainWindow):
                     "Hacia la izquierda de la imagen",
                     "Hacia la derecha de la imagen",
                     "Hacia ambos lados",
-                    "Hacia atrás (por detrás)",
+                    "Hacia la espalda",
                     "Hacia delante (tapando parte del rostro)",
                 ],
                 True,
             ),
             ("Ubicación exacta de la caída", FALL_LOCATION_OPTIONS, True),
         )
+
+        class MultiSelectComboBox(QComboBox):
+            """Desplegable con casillas: permite combinar varias ubicaciones."""
+            def __init__(self, options, parent=None):
+                super().__init__(parent)
+                self.setEditable(True)
+                self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                self.setPlaceholderText("Selecciona una o varias ubicaciones")
+                self._model = QStandardItemModel(self)
+                self.setModel(self._model)
+                self._options = set(options)
+                for option in options:
+                    item = QStandardItem(option)
+                    item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
+                    item.setData(Qt.CheckState.Unchecked, Qt.ItemDataRole.CheckStateRole)
+                    self._model.appendRow(item)
+                self.view().pressed.connect(self._toggle_option)
+                self.lineEdit().setPlaceholderText("Selecciona varias ubicaciones")
+                self.setMinimumHeight(30)
+
+            def _toggle_option(self, index):
+                item = self._model.itemFromIndex(index)
+                if item is None:
+                    return
+                state = Qt.CheckState.Unchecked if item.checkState() == Qt.CheckState.Checked else Qt.CheckState.Checked
+                item.setCheckState(state)
+                self._refresh_text()
+
+            def _refresh_text(self):
+                selected = [
+                    self._model.item(i).text()
+                    for i in range(self._model.rowCount())
+                    if self._model.item(i).checkState() == Qt.CheckState.Checked
+                ]
+                self.lineEdit().setText("; ".join(selected))
+
+            def selected_values(self):
+                return [
+                    self._model.item(i).text()
+                    for i in range(self._model.rowCount())
+                    if self._model.item(i).checkState() == Qt.CheckState.Checked
+                ]
+
+            def set_selected_values(self, value):
+                parts = [part.strip() for part in str(value or "").split(";") if part.strip()]
+                matched = set(parts)
+                for i in range(self._model.rowCount()):
+                    item = self._model.item(i)
+                    item.setCheckState(
+                        Qt.CheckState.Checked if item.text() in matched else Qt.CheckState.Unchecked
+                    )
+                unmatched = [part for part in parts if part not in self._options]
+                self.lineEdit().setText("; ".join(self.selected_values() + unmatched))
+
         for field_name, options, allow_free_text in fall_fields:
-            combo = QComboBox()
-            combo.addItem("No especificado")
-            combo.addItems(options)
-            if allow_free_text:
-                combo.setEditable(True)
-                combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                combo.setPlaceholderText(
-                    "Elige una ubicación o escribe la descripción exacta"
-                    if field_name == "Ubicación exacta de la caída"
-                    else "Selecciona o describe la dirección de la caída"
-                )
+            if field_name == "Ubicación exacta de la caída":
+                combo = MultiSelectComboBox(options)
+            else:
+                combo = QComboBox()
+                combo.addItem("No especificado")
+                combo.addItems(options)
+                if allow_free_text:
+                    combo.setEditable(True)
+                    combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                    combo.setPlaceholderText("Selecciona o describe la dirección de la caída")
             fields[field_name] = combo
             card = add_field_card(field_name, combo)
             cards.append(card)
@@ -576,6 +629,9 @@ class MainWindow(QMainWindow):
                     if combo is None or saved_value is None:
                         continue
                     saved_text = str(saved_value)
+                    if field_name == "Ubicación exacta de la caída":
+                        combo.set_selected_values(saved_text)
+                        continue
                     index = combo.findText(saved_text, Qt.MatchFlag.MatchFixedString)
                     if index < 0:
                         combo.addItem(saved_text)
@@ -772,7 +828,8 @@ class MainWindow(QMainWindow):
                 # En controles editables puede haber texto escrito aunque no
                 # exista un índice seleccionado. Solo se omite el placeholder.
                 if not selected or (
-                    value.currentIndex() == 0 and selected == value.itemText(0)
+                    key != "Ubicación exacta de la caída"
+                    and value.currentIndex() == 0 and selected == value.itemText(0)
                 ):
                     continue
                 if key in custom_fields and any(term in selected.casefold() for term in ("personalizado", "otro", "otros")):
