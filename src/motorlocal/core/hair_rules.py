@@ -188,7 +188,7 @@ def normalize_attributes(attributes):
         folded_disposition = disposition.casefold()
         has_specific_direction = any(
             token in folded_disposition
-            for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "espalda", "delante", "adelante")
+            for token in ("izquierda", "derecha", "ambos", "atrás", "atras", "espalda", "delante", "delanter", "adelante")
         )
         direction = disposition if has_specific_direction or not side else side
     else:
