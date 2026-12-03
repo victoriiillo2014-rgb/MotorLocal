@@ -250,17 +250,17 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
         if "coleta" in folded:
             value = find_value(line, catalogs.get("Coleta", []))
             if value:
-                result.setdefault("Peinado", "Moño")
+                result.setdefault("Peinado", "Coleta")
                 result["Coleta"] = value
         if "trenza" in folded:
             value = find_value(line, catalogs.get("Trenza", []))
             if value:
-                result["Peinado"] = "Recogido"
+                result.setdefault("Peinado", "Trenza")
                 result["Trenza"] = value
         if "moño" in folded or "mono" in folded:
             value = find_value(line, catalogs.get("Moño", []))
             if value:
-                result["Peinado"] = "Recogido"
+                result.setdefault("Peinado", "Moño")
                 result["Moño"] = value
 
     return normalize_attributes(result)
