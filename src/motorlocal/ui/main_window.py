@@ -18,6 +18,9 @@ from motorlocal.core.hair_rules import PARENT_OPTIONS, filtered_options, is_fiel
 from motorlocal.core.adapted_learning import (
     load_learning_catalogs, parse_adapted_response, prepare_adapted_package,
 )
+from motorlocal.core.figaro_library import (
+    discover_figaro_library, inspect_figaro_library, format_figaro_report,
+)
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
@@ -125,8 +128,9 @@ class MainWindow(QMainWindow):
         self.refresh = QPushButton("Actualizar")
         self.reset_test_data = QPushButton("Reiniciar datos de prueba")
         self.exam_button = QPushButton("Examen local")
+        self.figaro_button = QPushButton("Biblioteca Figaro1K")
         self.exam_worker = None
-        for index, button in enumerate((self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button)):
+        for index, button in enumerate((self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button, self.figaro_button)):
             button.setMinimumWidth(0)
             bar.addWidget(button, index // 2, index % 2)
         lay.addLayout(bar)
@@ -170,6 +174,7 @@ class MainWindow(QMainWindow):
         self.classify.clicked.connect(self.classify_image)
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.exam_button.clicked.connect(self.run_local_exam)
+        self.figaro_button.clicked.connect(self.inspect_external_figaro)
         self.load()
         fit_and_center_window(self, 960, 620)
         # La ventana principal ocupa desde el inicio toda el área útil del monitor.
@@ -846,6 +851,25 @@ class MainWindow(QMainWindow):
                 "No se pudo reiniciar",
                 f"Hubo un problema al limpiar los datos:\n{exc}",
             )
+
+    def inspect_external_figaro(self):
+        """Muestra el estado de Figaro1K sin importar ni modificar sus archivos."""
+        path = discover_figaro_library(self.root)
+        if path is None:
+            QMessageBox.information(
+                self,
+                "Biblioteca Figaro1K",
+                "No he encontrado Figaro1K.\n\n"
+                "Coloca la carpeta Figaro1K junto a MotorLocal.exe, con Train y Test dentro, "
+                "o en Datos/Aprendizaje/AprendizajeAdaptado/BibliotecaExterna/.",
+            )
+            return
+        report = inspect_figaro_library(path)
+        message = format_figaro_report(report)
+        if report.is_valid:
+            QMessageBox.information(self, "Biblioteca Figaro1K · Validada", message)
+        else:
+            QMessageBox.warning(self, "Biblioteca Figaro1K · Revisar", message)
 
     def closeEvent(self, event):
         self.dbs.close()
