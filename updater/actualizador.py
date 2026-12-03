@@ -425,7 +425,7 @@ class Updater:
             time.sleep(1)
             total = len(changed) + len(removed)
             for index, name in enumerate(changed, 1):
-                rel = files[name][0]; local = target / rel
+                rel = selected_files[name][0]; local = target / rel
                 local.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(stage / rel, local); applied.append(local)
                 self.ui(65 + index / max(total, 1) * 32, f"Instalando archivos verificados: {index}/{total}")
