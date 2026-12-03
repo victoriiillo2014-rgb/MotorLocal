@@ -84,11 +84,11 @@ def test_google_prompt_explains_image_relative_left_and_right():
 
 def test_imports_google_hair_fall_fields_with_full_location_text():
     result = parse_adapted_response(
-        "Color: Castaño medio\\n"
-        "Longitud: Largo\\n"
-        "Textura: Liso\\n"
-        "Disposición del cabello: Suelto hacia la izquierda de la imagen\\n"
-        "Lado de caída (imagen): Izquierda de la imagen\\n"
+        "Color: Castaño medio\n"
+        "Longitud: Largo\n"
+        "Textura: Liso\n"
+        "Disposición del cabello: Suelto hacia la izquierda de la imagen\n"
+        "Lado de caída (imagen): Izquierda de la imagen\n"
         "Ubicación exacta de la caída: La sección principal cae hacia delante "
         "sobre el hombro izquierdo de la imagen llegando por debajo del pecho, "
         "mientras que el resto cae hacia atrás por la espalda hasta media espalda",
