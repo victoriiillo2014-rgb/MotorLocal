@@ -181,3 +181,14 @@ def test_color_normalization_keeps_applicable_mecha_details():
     assert attrs["Color"] == "Mechas"
     assert attrs["Tonos de las mechas"] == "Rubio miel; Cobrizo"
     assert attrs["Color predominante"] == "Rubio miel"
+
+
+def test_legacy_back_direction_is_renamed_to_back_of_head_or_back():
+    attrs = normalize_attributes({"Dirección de la caída": "Hacia atrás (por detrás)"})
+    assert attrs["Dirección de la caída"] == "Hacia la espalda"
+
+
+def test_multiple_exact_hair_fall_locations_are_preserved():
+    value = "Sobre el hombro izquierdo de la imagen; Por la espalda"
+    attrs = normalize_attributes({"Peinado": "Suelto", "Ubicación exacta de la caída": value})
+    assert attrs["Ubicación exacta de la caída"] == value
