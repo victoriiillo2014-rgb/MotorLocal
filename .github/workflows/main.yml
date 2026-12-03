@@ -98,7 +98,7 @@ jobs:
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
             package = @{
-              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
+              url = "https://raw.githubusercontent.com/victoriiillo2014-rgb/MotorLocal/distribution/MotorLocal-Windows.zip"
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
