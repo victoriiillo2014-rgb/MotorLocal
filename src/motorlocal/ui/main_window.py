@@ -167,7 +167,7 @@ class MainWindow(QMainWindow):
             lambda item, _previous=None: self.delete_image_button.setEnabled(item is not None)
         )
         self.delete_image_button.clicked.connect(self.delete_selected_image)
-        self.classify.clicked.connect(self.classify_image)
+        self.classify.clicked.connect(lambda: self.classify_image())
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.exam_button.clicked.connect(self.run_local_exam)
         self.load()
@@ -298,19 +298,34 @@ class MainWindow(QMainWindow):
         )
         added = duplicates = 0
         errors = []
+        references_to_review = []
         for path in paths:
             try:
-                _, is_new = self.importer.import_image(path)
+                image_id, is_new = self.importer.import_image(path)
                 added += int(is_new)
                 duplicates += int(not is_new)
+                if not is_new:
+                    if self.hair is None:
+                        self.hair = HairService(self.dbs.module("pelo"))
+                    existing = self.hair.db.execute(
+                        "SELECT reference_id FROM hair_references "
+                        "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
+                        (image_id,),
+                    ).fetchone()
+                    if existing and image_id not in references_to_review:
+                        references_to_review.append(image_id)
             except Exception as exc:
                 errors.append(Path(path).name + ": " + str(exc))
         self.load()
         QMessageBox.information(
             self, "Importación",
             f"Nuevas: {added} · duplicadas: {duplicates}" +
-            ("\n" + "\n".join(errors) if errors else "")
+            ("\n" + "\n".join(errors) if errors else "") +
+            ("\n\nAbriré las fotografías duplicadas que ya tienen una ficha de Pelo "
+             "para que puedas revisar y mejorar lo aprendido." if references_to_review else "")
         )
+        for image_id in references_to_review:
+            self.classify_image(image_id, update_existing=True)
 
     def show_image(self, item, previous=None):
         if not item:
@@ -323,12 +338,26 @@ class MainWindow(QMainWindow):
                 Qt.TransformationMode.SmoothTransformation
             ))
 
-    def classify_image(self):
-        item = self.list.currentItem()
-        if not item:
-            QMessageBox.warning(self, "Selecciona imagen", "Selecciona primero una fotografía.")
-            return
-        image_id = item.data(Qt.ItemDataRole.UserRole)
+    def classify_image(self, target_image_id=None, update_existing=False):
+        if target_image_id is None:
+            item = self.list.currentItem()
+            if not item:
+                QMessageBox.warning(self, "Selecciona imagen", "Selecciona primero una fotografía.")
+                return
+            image_id = item.data(Qt.ItemDataRole.UserRole)
+        else:
+            image_id = target_image_id
+
+        existing_reference = None
+        if update_existing:
+            if self.hair is None:
+                self.hair = HairService(self.dbs.module("pelo"))
+            existing_reference = self.hair.db.execute(
+                "SELECT reference_id, attributes_json, notes, mask_path FROM hair_references "
+                "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
+                (image_id,),
+            ).fetchone()
+
         row = self.central.execute(
             "SELECT relative_path FROM images WHERE image_id=?", (image_id,)
         ).fetchone()
@@ -336,12 +365,22 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Imagen no encontrada", "No se localizó el original en la base central.")
             return
         original_path = self.root / row["relative_path"]
-        editor = HairMaskEditor(original_path, self.root, image_id, self)
+        initial_mask_path = None
+        if existing_reference and existing_reference["mask_path"]:
+            saved_mask = Path(existing_reference["mask_path"])
+            initial_mask_path = saved_mask if saved_mask.is_absolute() else self.root / saved_mask
+        editor = HairMaskEditor(
+            original_path, self.root, image_id, self,
+            initial_mask_path=initial_mask_path,
+        )
         if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
             return
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("Características de Pelo")
+        dialog.setWindowTitle(
+            "Características de Pelo · Revisar ficha existente"
+            if existing_reference else "Características de Pelo"
+        )
 
         # La ventana se adapta a la pantalla; el contenido puede desplazarse
         # cuando el monitor tiene poca resolución o escala alta de Windows.
@@ -399,6 +438,8 @@ class MainWindow(QMainWindow):
         field_catalogs = [
             ("Color", "colores.json"),
             ("Tono fantasía", "tonos_fantasia.json"),
+            ("Tonos de las mechas", "colores_mechas.json"),
+            ("Color predominante", "colores_predominantes.json"),
             ("Longitud", "longitudes.json"),
             ("Textura", "texturas.json"),
             ("Flequillo", None),
@@ -518,8 +559,28 @@ class MainWindow(QMainWindow):
                 card.setVisible(is_field_applicable(name, current))
 
         for name, combo in fields.items():
-            if name in {"Color", "Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
+            if name in {"Color", "Tono fantasía", "Tonos de las mechas", "Flequillo", "Capas y degradados", "Accesorios", "Peinado"}:
                 combo.currentTextChanged.connect(update_category_visibility)
+
+        # Al reabrir una foto duplicada, cargar la ficha existente como punto
+        # de partida: se corrige lo aprendido en lugar de empezar desde cero.
+        existing_attributes = {}
+        if existing_reference:
+            try:
+                existing_attributes = json.loads(existing_reference["attributes_json"] or "{}")
+            except (TypeError, json.JSONDecodeError):
+                existing_attributes = {}
+            if isinstance(existing_attributes, dict):
+                for field_name, saved_value in existing_attributes.items():
+                    combo = fields.get(field_name)
+                    if combo is None or saved_value is None:
+                        continue
+                    saved_text = str(saved_value)
+                    index = combo.findText(saved_text, Qt.MatchFlag.MatchFixedString)
+                    if index < 0:
+                        combo.addItem(saved_text)
+                        index = combo.count() - 1
+                    combo.setCurrentIndex(index)
         update_category_visibility()
 
         # Dos columnas para mantener controles legibles en pantallas estrechas.
@@ -540,6 +601,8 @@ class MainWindow(QMainWindow):
         dialog_layout.addWidget(content_scroll, 1)
         notes = QLineEdit()
         notes.setPlaceholderText("Notas adicionales (opcional)")
+        if existing_reference:
+            notes.setText(existing_reference["notes"] or "")
         notes_row = QHBoxLayout()
         notes_row.addWidget(QLabel("Notas"))
         notes_row.addWidget(notes, 1)
@@ -726,11 +789,22 @@ class MainWindow(QMainWindow):
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
             attrs = normalize_attributes(attrs)
-            self.hair.save(image_id, attrs, notes.text(), editor.saved_paths["mask"], editor.saved_paths["crop"])
+            if existing_reference:
+                self.hair.update(
+                    existing_reference["reference_id"], attrs, notes.text(),
+                    editor.saved_paths["mask"], editor.saved_paths["crop"],
+                )
+                message = "Ficha de Pelo actualizada. Se han conservado su identidad y las correcciones de aprendizaje asociadas."
+            else:
+                self.hair.save(
+                    image_id, attrs, notes.text(),
+                    editor.saved_paths["mask"], editor.saved_paths["crop"],
+                )
+                message = "Referencia de Pelo guardada."
             self.load()
             QMessageBox.information(
                 self, "Guardado",
-                "Referencia de Pelo guardada.\n\nMáscara y recorte:\n"
+                message + "\n\nMáscara y recorte:\n"
                 + editor.saved_paths["mask"] + "\n" + editor.saved_paths["crop"]
             )
 

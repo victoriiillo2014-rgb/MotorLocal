@@ -64,6 +64,8 @@ STATUS_LABELS = {
 CATALOG_FILES = {
     "Color": "colores.json",
     "Tono fantasía": "tonos_fantasia.json",
+    "Tonos de las mechas": "colores_mechas.json",
+    "Color predominante": "colores_predominantes.json",
     "Longitud": "longitudes.json",
     "Textura": "texturas.json",
     "Tipo de flequillo": "flequillos.json",
@@ -275,10 +277,10 @@ class ExamResultDialog(QDialog):
 
             correction = QComboBox()
             correction.setMinimumWidth(180)
-            if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
+            if field in {"Dirección de la caída", "Ubicación exacta de la caída", "Tonos de las mechas"}:
                 correction.setEditable(True)
                 correction.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                correction.setPlaceholderText("Escribe el dato exacto")
+                correction.setPlaceholderText("Escribe varios tonos si hace falta" if field == "Tonos de las mechas" else "Escribe el dato exacto")
             correction.addItem("— Selecciona el valor correcto —", "")
             correction.addItems(catalogs.get(field, []))
             # El selector está disponible desde que aparece el resultado.
@@ -335,7 +337,7 @@ class ExamResultDialog(QDialog):
                 )
 
         for field_name, correction_box in self.correction_boxes.items():
-            if field_name in PARENT_OPTIONS or field_name in {"Peinado", "Color"}:
+            if field_name in PARENT_OPTIONS or field_name in {"Peinado", "Color", "Tono fantasía", "Tonos de las mechas"}:
                 correction_box.currentIndexChanged.connect(update_dependent_rows)
         update_dependent_rows()
 

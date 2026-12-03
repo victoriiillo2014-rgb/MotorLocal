@@ -54,6 +54,27 @@ class HairService:
         self.db.commit()
         return reference_id
 
+    def update(self, reference_id, attributes, notes="", mask_path=None, crop_path=None):
+        """Actualiza una referencia existente sin perder su identidad ni feedback asociado."""
+        attributes = normalize_attributes(attributes)
+        if not attributes:
+            raise ValueError("No hay características coherentes para guardar.")
+        cursor = self.db.execute(
+            "UPDATE hair_references SET attributes_json=?, notes=?, mask_path=?, crop_path=? "
+            "WHERE reference_id=?",
+            (
+                json.dumps(attributes, ensure_ascii=False),
+                notes,
+                mask_path,
+                crop_path,
+                reference_id,
+            ),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("No se encontró la referencia de Pelo que se quería actualizar.")
+        self.db.commit()
+        return reference_id
+
     def save_exam_feedback(self, exam_id, crop_path, entries):
         """Guarda únicamente correcciones confirmadas por la persona usuaria."""
         saved = 0

@@ -139,7 +139,7 @@ class MaskCanvas(QWidget):
 class HairMaskEditor(QDialog):
     """Editor de selección del pelo; el original siempre permanece intacto."""
 
-    def __init__(self, image_path: Path, data_root: Path, image_id: str, parent=None):
+    def __init__(self, image_path: Path, data_root: Path, image_id: str, parent=None, initial_mask_path=None):
         super().__init__(parent)
         self.image_path = Path(image_path)
         self.data_root = Path(data_root)
@@ -210,6 +210,18 @@ class HairMaskEditor(QDialog):
         layout.addLayout(tools)
 
         self.canvas = MaskCanvas(self.image_path)
+        if initial_mask_path:
+            initial_mask_path = Path(initial_mask_path)
+            if initial_mask_path.is_file():
+                try:
+                    loaded_mask = Image.open(initial_mask_path).convert("L")
+                    if loaded_mask.size == self.canvas.original.size:
+                        self.canvas.mask = loaded_mask
+                        self.canvas._draw = ImageDraw.Draw(self.canvas.mask)
+                        self.tool.setCurrentIndex(1)
+                        self.canvas.set_tool("brush")
+                except (OSError, ValueError):
+                    pass
         self.canvas.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.canvas.setMinimumSize(180, 130)
         layout.addWidget(self.canvas, 1)

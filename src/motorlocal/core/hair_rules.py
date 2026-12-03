@@ -16,7 +16,7 @@ FALL_LOCATION_OPTIONS = [
 ]
 
 FIELDS = [
-    "Color", "Tono fantasía", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
+    "Color", "Tono fantasía", "Tonos de las mechas", "Color predominante", "Longitud", "Textura", "Flequillo", "Tipo de flequillo",
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
     "Capas y degradados", "Tipo de capas y degradados", "Partición",
     "Peluca o extensión", "Accesorios", "Tipo de accesorio", "Volumen", "Acabado",
@@ -53,6 +53,18 @@ def is_field_applicable(field, attributes):
     attrs = attributes or {}
     if field == "Tono fantasía":
         return _has(attrs.get("Color"), "fantasía", "fantasia")
+    if field == "Tonos de las mechas":
+        return _has(attrs.get("Color"), "mechas")
+    if field == "Color predominante":
+        color = _text(attrs.get("Color")).casefold()
+        fantasy_tone = _text(attrs.get("Tono fantasía")).casefold()
+        return (
+            ("fantasía" in color or "fantasia" in color)
+            and "combinación de varios tonos" in fantasy_tone
+        ) or (
+            "mechas" in color
+            and bool(_text(attrs.get("Tonos de las mechas")))
+        )
     if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
         # Cualquier peinado puede tener una dirección de caída visible:
         # dos trenzas pueden caer a ambos lados, una coleta hacia delante, etc.
@@ -96,6 +108,13 @@ def normalize_attributes(attributes):
             result["Color"] = "Fantasía"
         elif not _has(result.get("Color"), "fantasía", "fantasia"):
             result.pop("Tono fantasía", None)
+
+    # No conservar selectores dependientes cuando se cambia el color principal
+    # o se deja de indicar una combinación de varios tonos.
+    if not is_field_applicable("Tonos de las mechas", result):
+        result.pop("Tonos de las mechas", None)
+    if not is_field_applicable("Color predominante", result):
+        result.pop("Color predominante", None)
 
     # Compatibilidad con fichas antiguas: antes el selector padre y el tipo
     # estaban mezclados en un único campo.
