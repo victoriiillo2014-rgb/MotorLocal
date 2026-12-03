@@ -46,8 +46,7 @@ FIELD_ALIASES = {
     "Tipo de accesorio": ("accesorio", "accesorios"),
     "Volumen": ("volumen",),
     "Acabado": ("acabado",),
-    "Disposición del cabello": ("disposición del cabello", "disposicion del cabello", "caída del cabello", "caida del cabello"),
-    "Lado de caída (imagen)": ("lado de caída (imagen)", "lado de caida (imagen)", "lado de caída", "lado de caida"),
+    "Dirección de la caída": ("dirección de la caída", "direccion de la caida", "disposición del cabello", "disposicion del cabello", "caída del cabello", "caida del cabello", "lado de caída (imagen)", "lado de caida (imagen)", "lado de caída", "lado de caida"),
     "Ubicación exacta de la caída": ("ubicación exacta de la caída", "ubicacion exacta de la caida", "dónde cae el cabello", "donde cae el cabello"),
 }
 
@@ -63,15 +62,12 @@ def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
         catalog = load_catalog(catalog_dir / filename)
         catalogs[field] = [item["label"] for item in catalog["items"]]
     catalogs.update(PARENT_OPTIONS)
-    catalogs["Disposición del cabello"] = [
-        "Suelto hacia la izquierda de la imagen",
-        "Suelto hacia la derecha de la imagen",
-        "Suelto hacia ambos lados",
-        "Suelto hacia atrás (por detrás)",
-        "Caída hacia delante (tapando parte del rostro)",
-    ]
-    catalogs["Lado de caída (imagen)"] = [
-        "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+    catalogs["Dirección de la caída"] = [
+        "Hacia la izquierda de la imagen",
+        "Hacia la derecha de la imagen",
+        "Hacia ambos lados",
+        "Hacia atrás (por detrás)",
+        "Hacia delante (tapando parte del rostro)",
     ]
     volume = load_catalog(catalog_dir / "volumen_y_acabados.json")
     labels = [item["label"] for item in volume["items"]]
@@ -105,13 +101,12 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
         "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
         "Analiza hacia dónde cae realmente el cabello; no describas aquí la raya ni la partición, que son un dato independiente. "
-        "En «Disposición del cabello» elige exclusivamente entre: «Suelto hacia la izquierda de la imagen», "
-        "«Suelto hacia la derecha de la imagen», «Suelto hacia ambos lados», "
-        "«Suelto hacia atrás (por detrás)» o «Caída hacia delante (tapando parte del rostro)». "
-        "No uses categorías de pelo recogido. Si no se distingue la caída, escribe «No determinable». "
-        "Añade siempre estas tres categorías: «Disposición del cabello», «Lado de caída (imagen)» y «Ubicación exacta de la caída». "
-        "En «Lado de caída (imagen)» usa exclusivamente «Izquierda de la imagen», «Derecha de la imagen», «Ambos lados» o «No determinable», "
-        "solo cuando corresponda a una caída lateral visible. "
+        "Añade una única categoría «Dirección de la caída» para cualquier peinado cuando la dirección sea visible: pelo suelto, coleta, trenza, moño o recogido. "
+        "Por ejemplo, dos trenzas boxeadoras pueden caer hacia ambos lados; una coleta puede caer hacia delante, atrás o a un lado. "
+        "Elige entre «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen», «Hacia ambos lados», "
+        "«Hacia atrás (por detrás)» o «Hacia delante (tapando parte del rostro)». "
+        "Si hay una caída mixta o más compleja, descríbela brevemente en esa misma línea. Si no se distingue, escribe «No determinable». "
+        "No generes campos separados de disposición y lado: la dirección se registra una sola vez. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
         "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
         "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición» "
@@ -190,10 +185,11 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
             raw_field, raw_value = line.split(":", 1)
             field_key = _fold(raw_field.strip())
             custom_fields = {
-                "disposicion del cabello": "Disposición del cabello",
-                "caida del cabello": "Disposición del cabello",
-                "lado de caida (imagen)": "Lado de caída (imagen)",
-                "lado de caida": "Lado de caída (imagen)",
+                "direccion de la caida": "Dirección de la caída",
+                "disposicion del cabello": "Dirección de la caída",
+                "caida del cabello": "Dirección de la caída",
+                "lado de caida (imagen)": "Dirección de la caída",
+                "lado de caida": "Dirección de la caída",
                 "ubicacion exacta de la caida": "Ubicación exacta de la caída",
                 "donde cae el cabello": "Ubicación exacta de la caída",
             }
@@ -202,7 +198,18 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
             if custom_field and custom_value and _fold(custom_value) not in {
                 "no determinable", "no identificado", "no especificado", "no visible"
             }:
-                result[custom_field] = custom_value
+                if custom_field == "Dirección de la caída":
+                    # La disposición antigua suele aportar más detalle que el
+                    # simple lado. No permitir que una línea posterior lo degrade.
+                    priority = 3 if field_key == "direccion de la caida" else (
+                        2 if field_key in {"disposicion del cabello", "caida del cabello"} else 1
+                    )
+                    previous_priority = result.get("_prioridad_direccion_caida", 0)
+                    if priority >= previous_priority:
+                        result[custom_field] = custom_value
+                        result["_prioridad_direccion_caida"] = priority
+                else:
+                    result[custom_field] = custom_value
 
         # El tono fantasía solo es válido cuando el color principal es Fantasía.
         if "fantasia" in folded and ("color" in folded or "tono" in folded):
@@ -263,4 +270,5 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
                 result.setdefault("Peinado", "Moño")
                 result["Moño"] = value
 
+    result.pop("_prioridad_direccion_caida", None)
     return normalize_attributes(result)
