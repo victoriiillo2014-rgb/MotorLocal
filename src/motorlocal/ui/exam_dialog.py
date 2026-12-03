@@ -64,6 +64,8 @@ STATUS_LABELS = {
 CATALOG_FILES = {
     "Color": "colores.json",
     "Tono fantasía": "tonos_fantasia.json",
+    "Tonos de las mechas": "colores_mechas.json",
+    "Color predominante": "colores_predominantes.json",
     "Longitud": "longitudes.json",
     "Textura": "texturas.json",
     "Tipo de flequillo": "flequillos.json",
@@ -335,7 +337,7 @@ class ExamResultDialog(QDialog):
                 )
 
         for field_name, correction_box in self.correction_boxes.items():
-            if field_name in PARENT_OPTIONS or field_name in {"Peinado", "Color"}:
+            if field_name in PARENT_OPTIONS or field_name in {"Peinado", "Color", "Tono fantasía", "Tonos de las mechas"}:
                 correction_box.currentIndexChanged.connect(update_dependent_rows)
         update_dependent_rows()
 
