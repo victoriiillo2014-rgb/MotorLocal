@@ -44,14 +44,24 @@ def is_field_applicable(field, attributes):
             _has(attrs.get(parent), "con capas", "con degradado") if parent == "Capas y degradados"
             else _has(attrs.get(parent), "con accesorios")
         )
-    if field == "Coleta":
-        return _has(attrs.get("Peinado"), "coleta") or bool(attrs.get("Coleta"))
-    if field == "Trenza":
-        return _has(attrs.get("Peinado"), "trenz") or bool(attrs.get("Trenza"))
-    if field == "Moño":
-        return _has(attrs.get("Peinado"), "moño", "mono") or bool(attrs.get("Moño"))
+    if field in {"Coleta", "Trenza", "Moño"}:
+        # Cada tipo detallado depende de la categoría principal Peinado.
+        # Si el usuario ha elegido expresamente «Suelto» (u otro estilo
+        # incompatible), no mostramos selectores de recogidos por accidente.
+        hairstyle = _text(attrs.get("Peinado"))
+        token_by_field = {
+            "Coleta": ("coleta",),
+            "Trenza": ("trenz",),
+            "Moño": ("moño", "mono"),
+        }
+        if _has(hairstyle, *token_by_field[field]):
+            return True
+        if not hairstyle:
+            # Compatibilidad con fichas antiguas que solo guardaban el detalle.
+            return bool(attrs.get(field))
+        return False
     if field == "Recogido":
-        return _has(attrs.get("Peinado"), "recog", "semirrecog", "coleta", "moño", "trenz")
+        return _has(attrs.get("Peinado"), "recog", "semirrecog")
     return True
 
 def normalize_attributes(attributes):
@@ -91,22 +101,36 @@ def normalize_attributes(attributes):
         elif result.get(detail):
             result[parent] = yes_label
 
-    # Los tipos de peinado se guardan en sus categorías propias, no duplicados
-    # como "Coleta alta", "Moño bajo" o "Trenzado" dentro de Peinado.
+    # Migra fichas antiguas que mezclaban la categoría y el subtipo
+    # (por ejemplo, «Coleta alta» dentro de Peinado) al nuevo esquema padre/hijo.
     hairstyle = result.get("Peinado", "")
-    if _has(hairstyle, "coleta alta", "coleta baja", "coleta lateral", "coletas dobles"):
-        result.setdefault("Coleta", hairstyle)
-        result["Peinado"] = "Recogido"
-    elif _has(hairstyle, "moño alto", "moño bajo", "moño lateral", "moños dobles"):
-        result.setdefault("Moño", hairstyle)
-        result["Peinado"] = "Recogido"
-    elif _has(hairstyle, "trenzado"):
-        result.setdefault("Trenza", "Trenza")
-        result["Peinado"] = "Recogido"
+    folded_hairstyle = hairstyle.casefold()
+    legacy_migrations = (
+        (("coleta alta", "coleta baja", "coleta lateral", "coletas dobles"), "Coleta", "Coleta"),
+        (("moño alto", "moño bajo", "moño lateral", "moños dobles", "mono alto", "mono bajo"), "Moño", "Moño"),
+        (("trenzado",), "Trenza", "Trenza"),
+    )
+    for phrases, field, parent in legacy_migrations:
+        matched = next((phrase for phrase in phrases if phrase in folded_hairstyle), None)
+        if matched:
+            detail = hairstyle.casefold().replace(matched, "").strip()
+            if detail:
+                result.setdefault(field, detail.capitalize())
+            else:
+                result.setdefault(field, "Trenza")
+            result["Peinado"] = parent
+            break
 
-    for field in ("Coleta", "Trenza", "Moño", "Recogido"):
-        if field in result and not is_field_applicable(field, result):
-            result.pop(field, None)
+    # Si solo existe una ficha hija antigua, reconstruye su categoría principal.
+    if not result.get("Peinado"):
+        for field in ("Coleta", "Trenza", "Moño"):
+            if result.get(field):
+                result["Peinado"] = field
+                break
+
+    # La partición/raya no depende del peinado: puede coexistir con suelto,
+    # coleta, moño, trenzas o cualquier otro estilo.
+    return result
     return result
 
 def visible_fields(attributes):
