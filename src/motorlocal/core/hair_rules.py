@@ -179,6 +179,21 @@ def normalize_attributes(attributes):
     else:
         result.pop("Disposición del cabello", None)
         result.pop("Lado de caída (imagen)", None)
+        folded = direction.casefold()
+        replacements = (
+            ("suelto hacia la izquierda de la imagen", "Hacia la izquierda de la imagen"),
+            ("suelto hacia la derecha de la imagen", "Hacia la derecha de la imagen"),
+            ("suelto hacia ambos lados", "Hacia ambos lados"),
+            ("suelto hacia atrás (por detrás)", "Hacia atrás (por detrás)"),
+            ("caída hacia delante (tapando parte del rostro)", "Hacia delante (tapando parte del rostro)"),
+            ("izquierda de la imagen", "Hacia la izquierda de la imagen"),
+            ("derecha de la imagen", "Hacia la derecha de la imagen"),
+            ("ambos lados", "Hacia ambos lados"),
+        )
+        result["Dirección de la caída"] = next(
+            (canonical for phrase, canonical in replacements if phrase in folded),
+            direction,
+        )
 
     # La partición/raya no depende del peinado: puede coexistir con suelto,
     # coleta, moño, trenzas o cualquier otro estilo.
