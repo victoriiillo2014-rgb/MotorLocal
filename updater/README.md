@@ -19,7 +19,7 @@ A partir de ahí el propio actualizador podrá renovarse: descarga el ZIP portab
 - El actualizador permanece en su carpeta fija `Actualizador`; no se copia dentro de nuevas carpetas ni se sustituye durante una actualización normal.
 - El botón **Actualizar solo el actualizador** comprueba si hay una versión propia nueva y pide confirmación antes de reemplazarlo.
 - Las actualizaciones de MotorLocal descargan el ZIP de la aplicación y verifican el SHA-256 del paquete y de cada archivo antes de instalar.
-- Los archivos temporales y la copia transaccional para poder revertir un fallo se guardan en la carpeta temporal de Windows y se eliminan al terminar. No se conserva una colección de ZIP ni copias históricas dentro de `Datos/Actualizador`.
+- Los archivos temporales y la copia transaccional para poder revertir un fallo se guardan en la carpeta temporal de Windows y se eliminan al terminar. En `Datos/Actualizador/CopiasZIP` se conserva únicamente el último ZIP verificado, sustituyendo el anterior. Tras una operación correcta se limpian las carpetas históricas `respaldo-anterior`, `respaldo-en-curso` y `respaldo-anterior-temporal`.
 - En `Datos/Actualizador` solo permanecen la configuración de la instalación y el manifiesto de archivos instalados.
 
 ## Protección de datos
