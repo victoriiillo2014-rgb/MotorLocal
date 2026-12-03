@@ -277,10 +277,10 @@ class ExamResultDialog(QDialog):
 
             correction = QComboBox()
             correction.setMinimumWidth(180)
-            if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
+            if field in {"Dirección de la caída", "Ubicación exacta de la caída", "Tonos de las mechas"}:
                 correction.setEditable(True)
                 correction.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-                correction.setPlaceholderText("Escribe el dato exacto")
+                correction.setPlaceholderText("Escribe varios tonos si hace falta" if field == "Tonos de las mechas" else "Escribe el dato exacto")
             correction.addItem("— Selecciona el valor correcto —", "")
             correction.addItems(catalogs.get(field, []))
             # El selector está disponible desde que aparece el resultado.
