@@ -3,7 +3,7 @@ requires=["setuptools>=68","wheel"]
 build-backend="setuptools.build_meta"
 [project]
 name="motorlocal"
-version="0.1.0"
+version="1.01"
 requires-python=">=3.11,<3.13"
 dependencies=["PySide6>=6.6,<7","Pillow>=10,<13","psutil>=5.9,<8","numpy>=1.26,<3"]
 [project.optional-dependencies]

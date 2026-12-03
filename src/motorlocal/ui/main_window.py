@@ -117,8 +117,10 @@ class MainWindow(QMainWindow):
         base = QWidget()
         self.setCentralWidget(base)
         lay = QVBoxLayout(base)
+        lay.setContentsMargins(10, 10, 10, 8)
+        lay.setSpacing(7)
         bar = QGridLayout()
-        bar.setHorizontalSpacing(6)
+        bar.setHorizontalSpacing(8)
         bar.setVerticalSpacing(6)
         self.btn = QPushButton("Importar fotografías")
         self.classify = QPushButton("Editar máscara / Clasificar Pelo")
@@ -128,21 +130,33 @@ class MainWindow(QMainWindow):
         self.exam_worker = None
         for index, button in enumerate((self.btn, self.classify, self.refresh, self.reset_test_data, self.exam_button)):
             button.setMinimumWidth(0)
-            bar.addWidget(button, index // 2, index % 2)
+            button.setMinimumHeight(34)
+            bar.addWidget(button, 0, index)
         lay.addLayout(bar)
 
-        split = QSplitter()
+        # La biblioteca y la previsualización ocupan todo el espacio central
+        # disponible, sin dejar una zona vacía bajo los controles.
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setChildrenCollapsible(False)
         self.list = QListWidget()
+        self.list.setMinimumWidth(260)
         self.preview = QLabel("Selecciona una imagen")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(120, 100)
+        self.preview.setMinimumSize(300, 220)
+        self.preview.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         split.addWidget(self.list)
         split.addWidget(self.preview)
-        lay.addWidget(split)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 5)
+        split.setSizes([420, 700])
+        lay.addWidget(split, 1)
         self.delete_image_button = QPushButton("Borrar imagen seleccionada")
         self.delete_image_button.setEnabled(False)
-        lay.addWidget(self.delete_image_button)
-        self.status = QLabel(str(self.root))
+        self.delete_image_button.setMaximumWidth(240)
+        lay.addWidget(self.delete_image_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.status = QLabel("")
+        self.status.setWordWrap(False)
+        self.status.setStyleSheet("color: #666; font-size: 10px;")
         lay.addWidget(self.status)
         if BUILD_TIMESTAMP:
             try:
@@ -223,9 +237,9 @@ class MainWindow(QMainWindow):
             )
             self.list.addItem(item)
         self.status.setText(
-            f"{self.list.count()} imágenes · ✓ Verificadas: "
-            f"{sum(1 for count, _ in classified.values() if count)} · "
-            f"Pendientes de revisar: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])} · {self.root}"
+            f"{self.list.count()} fotografías · "
+            f"Verificadas: {sum(1 for count, _ in classified.values() if count)} · "
+            f"Pendientes: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])}"
         )
 
     def delete_selected_image(self):
