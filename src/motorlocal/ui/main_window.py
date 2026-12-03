@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from datetime import datetime
 import shutil
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 import json
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
 from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
@@ -171,8 +171,13 @@ class MainWindow(QMainWindow):
             f"Compilación: {BUILD_COMMIT[:7]}"
         )
         self.build_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.build_info.setStyleSheet("color: #777; font-size: 10px;")
-        lay.addWidget(self.build_info)
+        self.build_info.setMinimumHeight(20)
+        self.build_info.setWordWrap(False)
+        self.build_info.setStyleSheet(
+            "QLabel { color: palette(text); font-size: 10px; padding-top: 2px; }"
+        )
+        lay.addWidget(self.build_info, 0)
+        self._preview_original = QPixmap()
 
         self.btn.clicked.connect(self.import_images)
         self.refresh.clicked.connect(self.load)
@@ -185,6 +190,7 @@ class MainWindow(QMainWindow):
         self.reset_test_data.clicked.connect(self.reset_test_data_for_testing)
         self.exam_button.clicked.connect(self.run_local_exam)
         self.load()
+        QTimer.singleShot(0, self.prompt_pending_images)
         fit_and_center_window(self, 960, 620)
         # La ventana principal ocupa desde el inicio toda el área útil del monitor.
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
@@ -312,13 +318,15 @@ class MainWindow(QMainWindow):
         )
         added = duplicates = 0
         errors = []
-        references_to_review = []
+        learning_queue = []
         for path in paths:
             try:
                 image_id, is_new = self.importer.import_image(path)
                 added += int(is_new)
                 duplicates += int(not is_new)
-                if not is_new:
+                if is_new:
+                    learning_queue.append((image_id, False))
+                else:
                     if self.hair is None:
                         self.hair = HairService(self.dbs.module("pelo"))
                     existing = self.hair.db.execute(
@@ -326,31 +334,80 @@ class MainWindow(QMainWindow):
                         "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
                         (image_id,),
                     ).fetchone()
-                    if existing and image_id not in references_to_review:
-                        references_to_review.append(image_id)
+                    if existing and all(queued_id != image_id for queued_id, _ in learning_queue):
+                        learning_queue.append((image_id, True))
             except Exception as exc:
                 errors.append(Path(path).name + ": " + str(exc))
         self.load()
-        QMessageBox.information(
-            self, "Importación",
-            f"Nuevas: {added} · duplicadas: {duplicates}" +
-            ("\n" + "\n".join(errors) if errors else "") +
-            ("\n\nAbriré las fotografías duplicadas que ya tienen una ficha de Pelo "
-             "para que puedas revisar y mejorar lo aprendido." if references_to_review else "")
+        summary = f"Nuevas: {added} · duplicadas: {duplicates}"
+        if errors:
+            summary += "\n" + "\n".join(errors)
+        QMessageBox.information(self, "Importación", summary)
+        if learning_queue:
+            question = (
+                "¿Deseas hacer ahora el aprendizaje de las fotografías importadas? "
+                "Se abrirá la ventana habitual para ajustar la máscara y clasificar cada una."
+            )
+            if QMessageBox.question(
+                self, "Iniciar aprendizaje", question,
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes,
+            ) == QMessageBox.StandardButton.Yes:
+                for image_id, update_existing in learning_queue:
+                    self.classify_image(image_id, update_existing=update_existing)
+
+    def pending_image_ids(self):
+        pending = []
+        for index in range(self.list.count()):
+            item = self.list.item(index)
+            if "Pendiente de revisar" in item.text():
+                pending.append(item.data(Qt.ItemDataRole.UserRole))
+        return pending
+
+    def prompt_pending_images(self):
+        pending = self.pending_image_ids()
+        if not pending:
+            return
+        answer = QMessageBox.question(
+            self, "Fotografías pendientes",
+            f"Hay {len(pending)} fotografías sin verificar. ¿Deseas revisarlas ahora?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
         )
-        for image_id in references_to_review:
-            self.classify_image(image_id, update_existing=True)
+        if answer == QMessageBox.StandardButton.Yes:
+            for image_id in pending:
+                self.classify_image(image_id)
+                self.load()
 
     def show_image(self, item, previous=None):
         if not item:
+            self._preview_original = QPixmap()
             self.preview.clear()
+            self.preview.setText("Selecciona una imagen")
             return
-        pix = QPixmap(str(self.library.thumbnail(item.data(Qt.ItemDataRole.UserRole))))
-        if not pix.isNull():
-            self.preview.setPixmap(pix.scaled(
-                self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            ))
+        row = self.central.execute(
+            "SELECT relative_path FROM images WHERE image_id=?",
+            (item.data(Qt.ItemDataRole.UserRole),),
+        ).fetchone()
+        self._preview_original = QPixmap(str(self.root / row["relative_path"])) if row else QPixmap()
+        self._render_preview()
+
+    def _render_preview(self):
+        if self._preview_original.isNull():
+            return
+        available = self.preview.contentsRect().size()
+        pix = self._preview_original
+        if pix.width() > available.width() or pix.height() > available.height():
+            pix = pix.scaled(
+                available, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        self.preview.setPixmap(pix)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_preview_original"):
+            self._render_preview()
 
     def classify_image(self, target_image_id=None, update_existing=False):
         if target_image_id is None:
