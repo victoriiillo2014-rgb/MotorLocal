@@ -105,20 +105,23 @@ def normalize_attributes(attributes):
     # (por ejemplo, «Coleta alta» dentro de Peinado) al nuevo esquema padre/hijo.
     hairstyle = result.get("Peinado", "")
     folded_hairstyle = hairstyle.casefold()
-    legacy_migrations = (
-        (("coleta alta", "coleta baja", "coleta lateral", "coletas dobles"), "Coleta", "Coleta"),
-        (("moño alto", "moño bajo", "moño lateral", "moños dobles", "mono alto", "mono bajo"), "Moño", "Moño"),
-        (("trenzado",), "Trenza", "Trenza"),
-    )
-    for phrases, field, parent in legacy_migrations:
-        matched = next((phrase for phrase in phrases if phrase in folded_hairstyle), None)
-        if matched:
-            detail = hairstyle.casefold().replace(matched, "").strip()
-            if detail:
-                result.setdefault(field, detail.capitalize())
-            else:
-                result.setdefault(field, "Trenza")
-            result["Peinado"] = parent
+    legacy_migrations = {
+        "coleta alta": ("Coleta", "Alta"),
+        "coleta baja": ("Coleta", "Baja"),
+        "coleta lateral": ("Coleta", "Lateral"),
+        "coletas dobles": ("Coleta", "Doble"),
+        "moño alto": ("Moño", "Alto"),
+        "moño bajo": ("Moño", "Bajo"),
+        "moño lateral": ("Moño", "Lateral"),
+        "moños dobles": ("Moño", "Doble"),
+        "mono alto": ("Moño", "Alto"),
+        "mono bajo": ("Moño", "Bajo"),
+        "trenzado": ("Trenza", "Trenza"),
+    }
+    for phrase, (field, detail) in legacy_migrations.items():
+        if phrase in folded_hairstyle:
+            result.setdefault(field, detail)
+            result["Peinado"] = field
             break
 
     # Si solo existe una ficha hija antigua, reconstruye su categoría principal.
@@ -127,6 +130,12 @@ def normalize_attributes(attributes):
             if result.get(field):
                 result["Peinado"] = field
                 break
+
+    # Si hay una categoría principal explícita, descarta solo los detalles
+    # incompatibles; si falta el padre, conserva los datos heredados.
+    for field in ("Coleta", "Trenza", "Moño", "Recogido"):
+        if field in result and not is_field_applicable(field, result):
+            result.pop(field, None)
 
     # La partición/raya no depende del peinado: puede coexistir con suelto,
     # coleta, moño, trenzas o cualquier otro estilo.
