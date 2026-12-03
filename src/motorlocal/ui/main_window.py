@@ -564,8 +564,10 @@ class MainWindow(QMainWindow):
 
                 prompt_dialog = QDialog(dialog)
                 prompt_dialog.setWindowTitle("Mensaje de análisis · Copiado")
-                prompt_dialog.resize(760, 560)
+                prompt_dialog.setSizeGripEnabled(True)
                 prompt_layout = QVBoxLayout(prompt_dialog)
+                prompt_layout.setContentsMargins(12, 12, 12, 12)
+                prompt_layout.setSpacing(8)
                 prompt_layout.addWidget(QLabel(
                     "Se han copiado al mismo portapapeles los archivos foto_original, recorte_pelo y "
                     "mensaje.txt, además del texto completo del prompt. Pulsa Ctrl+V en Google/ChatGPT "
@@ -578,6 +580,7 @@ class MainWindow(QMainWindow):
                 prompt_view = QPlainTextEdit()
                 prompt_view.setReadOnly(True)
                 prompt_view.setPlainText(prompt)
+                prompt_view.setMinimumHeight(180)
                 prompt_layout.addWidget(prompt_view, 1)
                 prompt_buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
                 copy_again = prompt_buttons.addButton(
@@ -602,6 +605,14 @@ class MainWindow(QMainWindow):
                     else None
                 )
                 prompt_layout.addWidget(prompt_buttons)
+                # Encajar la ventana en el área útil del monitor (sin obligar
+                # a redimensionarla manualmente, incluso con escala de Windows).
+                screen = prompt_dialog.screen() or dialog.screen() or self.screen()
+                available = screen.availableGeometry() if screen else self.geometry()
+                target_width = min(900, max(480, available.width() - 48))
+                target_height = min(720, max(360, available.height() - 64))
+                prompt_dialog.setMinimumSize(min(480, target_width), min(360, target_height))
+                prompt_dialog.resize(target_width, target_height)
                 center_dialog_on_parent(prompt_dialog, dialog)
                 prompt_dialog.exec()
             except Exception as exc:
