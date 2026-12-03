@@ -226,6 +226,10 @@ class ExamResultDialog(QDialog):
 
             correction = QComboBox()
             correction.setMinimumWidth(180)
+            if field in {"Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída"}:
+                correction.setEditable(True)
+                correction.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                correction.setPlaceholderText("Escribe el dato exacto")
             correction.addItem("— Selecciona el valor correcto —", "")
             correction.addItems(catalogs.get(field, []))
             # El selector está disponible desde que aparece el resultado.

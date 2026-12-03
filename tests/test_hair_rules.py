@@ -52,3 +52,23 @@ def test_missing_bangs_and_layers_are_normalized_without_crashing():
     layers = normalize_attributes({"Capas y degradados": "No lleva capas"})
     assert bangs == {"Flequillo": "Sin flequillo"}
     assert layers == {"Capas y degradados": "Sin capas ni degradado"}
+
+
+
+def test_hair_fall_fields_are_part_of_the_shared_attribute_schema():
+    from motorlocal.core.hair_rules import FIELDS
+
+    assert "Disposición del cabello" in FIELDS
+    assert "Lado de caída (imagen)" in FIELDS
+    assert "Ubicación exacta de la caída" in FIELDS
+
+
+def test_hair_fall_attributes_are_preserved_by_normalization():
+    attrs = normalize_attributes({
+        "Disposición del cabello": "Suelto y cayendo hacia un lado",
+        "Lado de caída (imagen)": "Derecha de la imagen",
+        "Ubicación exacta de la caída": "Sobre el hombro derecho de la imagen",
+    })
+    assert attrs["Disposición del cabello"] == "Suelto y cayendo hacia un lado"
+    assert attrs["Lado de caída (imagen)"] == "Derecha de la imagen"
+    assert attrs["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"

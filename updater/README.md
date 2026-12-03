@@ -1,29 +1,25 @@
 # Actualizador de MotorLocal (Windows)
 
-El actualizador sigue el mismo flujo de seguridad que el actualizador de CambiadorChroma: descarga un único ZIP de distribución, verifica primero su SHA-256 completo, extrae a una carpeta temporal, valida rutas, tamaños y SHA-256 de cada archivo y solo entonces instala.
+El actualizador adopta el mismo mecanismo portable por carpetas que CambiadorChroma.
 
-## Uso
+## Instalación y migración del actualizador
 
-1. Descarga `MotorLocal-Actualizador.exe` desde la Release más reciente.
-2. Selecciona la carpeta raíz que contiene MotorLocal y el Cambiador.
-3. Comprueba que se ha localizado `MotorLocal.exe` y pulsa **Buscar y actualizar**.
+La migración desde el actualizador antiguo de un solo EXE es automática. Al ejecutar la versión antigua desde la carpeta `Actualizador`, esta descarga y verifica el nuevo paquete portable, prepara `Actualizador.new`, espera a que se cierre, sustituye la carpeta completa y abre la versión nueva. También traslada la configuración guardada para conservar la ubicación de MotorLocal. No hace falta extraer archivos manualmente.
+
+En las siguientes actualizaciones se repite el mismo procedimiento: descarga verificada, sustitución completa de la carpeta, comprobación de que la nueva versión arranca y eliminación de la anterior. Si algo falla, intenta restaurar la carpeta previa.
+
+## Actualizaciones normales
+
+- Al pulsar **Actualizar MotorLocal**, primero comprueba si existe una versión nueva del actualizador. Si la hay, sustituye la carpeta portable completa y continúa automáticamente con la actualización de MotorLocal, igual que CambiadorChroma.
+- El actualizador permanece en su carpeta fija `Actualizador`; no se copia dentro de nuevas carpetas en cada actualización normal.
+- El botón **Actualizar solo el actualizador** permite renovar únicamente esa carpeta, sin modificar MotorLocal.
+- Las actualizaciones de MotorLocal descargan el ZIP de la aplicación y verifican el SHA-256 del paquete y de cada archivo antes de instalar.
+- Los archivos temporales y la copia transaccional para poder revertir un fallo se guardan en la carpeta temporal de Windows y se eliminan al terminar. En `Datos/Actualizador/CopiasZIP` se conserva únicamente el último ZIP verificado, sustituyendo el anterior. Tras una operación correcta se limpian las carpetas históricas `respaldo-anterior`, `respaldo-en-curso` y `respaldo-anterior-temporal`.
+- En `Datos/Actualizador` permanecen la configuración y el manifiesto de archivos instalados; en `CopiasZIP` queda un único ZIP verificado, siempre el más reciente.
 
 ## Protección de datos
 
-- El manifiesto y el ZIP se publican juntos en la rama `distribution`.
-- El ZIP se verifica íntegramente antes de abrirse.
-- Cada archivo extraído se compara con su tamaño y SHA-256 del manifiesto.
-- Se rechazan rutas absolutas, traversal y rutas de datos protegidos.
-- Los archivos anteriores se respaldan antes de sustituirlos; si falla la instalación se restauran los sustituidos.
-- El Cambiador, fotografías, referencias y bases de datos de usuario quedan fuera del paquete.
-
-GitHub Actions comprueba sintaxis, pruebas y compilación. Antes de dar la actualización por probada en un equipo real, hay que realizar allí una instalación/actualización y comprobar la conservación de datos.
-
-
-## Copia del ZIP y renovación del actualizador
-
-- Tras verificar el paquete, se conserva el último ZIP descargado en `Datos/Actualizador/CopiasZIP/MotorLocal-Windows-ultimo.zip`, junto con `informacion.json` (versión, commit, SHA-256, tamaño y fecha).
-- Se conserva un único ZIP: la copia anterior se sustituye cuando se descarga y verifica otro paquete nuevo.
-- El manifiesto publica también la URL, el tamaño, el SHA-256 y el commit del actualizador independiente.
-- Si el ejecutable detecta que hay una versión más reciente del actualizador, la descarga, verifica y abre esa versión para continuar automáticamente con la instalación de MotorLocal.
-- La primera versión que incorpora esta función debe instalarse una vez manualmente; los ejecutables anteriores no pueden adquirir retroactivamente código de autoactualización.
+- No se modifican los datos de usuario, fotografías, referencias, modelos, bases de datos ni el Cambiador. Solo se usa `Datos/Actualizador` para la configuración, el manifiesto y el último ZIP verificado.
+- Se rechazan rutas absolutas, traversal, enlaces simbólicos y rutas de datos protegidos.
+- Si una sustitución falla, se restauran los archivos de la operación desde la copia temporal antes de cerrar el proceso.
+- El actualizador se reemplaza mediante PowerShell oculto, espera al cierre de su propio proceso y comprueba que la nueva carpeta arranque antes de eliminar la anterior.

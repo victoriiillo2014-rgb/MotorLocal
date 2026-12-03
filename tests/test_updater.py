@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from updater.actualizador import MANIFEST_URL, REPO, extract_verified_package, find_motor_executable, preserve_latest_zip, safe_path, validate_manifest
+from updater.actualizador import MANIFEST_URL, REPO, extract_verified_package, extract_updater_package, find_motor_executable, safe_path, validate_manifest
 
 
 def sha(data):
@@ -135,88 +135,78 @@ def test_extract_verified_package_rejects_unlisted_file(tmp_path):
         extract_verified_package(archive_path, tmp_path / "stage", files)
 
 
-def test_preserve_latest_zip_keeps_verified_package_and_metadata(tmp_path):
-    archive = tmp_path / "download.zip"
-    archive.write_bytes(b"verified zip content")
-    manifest_data = {
-        "commit": "commit123", "version": "1.2.3",
-        "package": {"sha256": sha(b"verified zip content"), "size": len(b"verified zip content")},
-    }
-    saved = preserve_latest_zip(archive, tmp_path / "Datos" / "Actualizador", manifest_data)
-    assert saved.name == "MotorLocal-Windows-ultimo.zip"
-    assert saved.read_bytes() == archive.read_bytes()
-    metadata = (saved.parent / "informacion.json").read_text(encoding="utf-8")
-    assert "commit123" in metadata
-    assert manifest_data["package"]["sha256"] in metadata
-
-
-
-def test_rolling_backup_replaces_previous_copy_only_after_success(tmp_path):
-    from updater.actualizador import prepare_rolling_backup, publish_rolling_backup
-
-    state = tmp_path / "Datos" / "Actualizador"
-    state.mkdir(parents=True)
-    previous = state / "respaldo-anterior"
-    previous.mkdir()
-    (previous / "version.txt").write_text("version anterior", encoding="utf-8")
-
-    work = prepare_rolling_backup(state)
-    (work / "MotorLocal.exe").write_text("nueva copia", encoding="utf-8")
-    published = publish_rolling_backup(work, state)
-
-    assert published == previous
-    assert (previous / "MotorLocal.exe").read_text(encoding="utf-8") == "nueva copia"
-    assert not (previous / "version.txt").exists()
-    assert not (state / "respaldo-anterior-temporal").exists()
-    assert not (state / "respaldo-en-curso").exists()
-
-
-def test_prepare_rolling_backup_does_not_destroy_last_good_backup(tmp_path):
-    from updater.actualizador import prepare_rolling_backup
-
-    state = tmp_path / "Datos" / "Actualizador"
-    previous = state / "respaldo-anterior"
-    previous.mkdir(parents=True)
-    (previous / "version.txt").write_text("conservar", encoding="utf-8")
-
-    work = prepare_rolling_backup(state)
-    (work / "MotorLocal.exe").write_text("en curso", encoding="utf-8")
-
-    assert (previous / "version.txt").read_text(encoding="utf-8") == "conservar"
-    assert (work / "MotorLocal.exe").exists()
-
-
 def test_manifest_url_uses_distribution_branch():
     assert MANIFEST_URL == f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
 
 
-def test_motor_update_excludes_the_updater_executable():
-    from updater.actualizador import UPDATER_REL, select_files_for_mode
+def test_motor_update_excludes_the_entire_updater_folder():
+    from updater.actualizador import select_files_for_mode
 
     files = {
         "MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5),
-        UPDATER_REL: (Path(UPDATER_REL), sha(b"updater"), 7),
+        "Actualizador/MotorLocal-Actualizador.exe": (
+            Path("Actualizador/MotorLocal-Actualizador.exe"), sha(b"updater"), 7
+        ),
+        "Actualizador/_internal/python.dll": (
+            Path("Actualizador/_internal/python.dll"), sha(b"dll"), 3
+        ),
     }
     selected = select_files_for_mode(files, "motor")
     assert set(selected) == {"MotorLocal.exe"}
 
 
-def test_updater_only_mode_selects_only_the_updater_executable():
-    from updater.actualizador import UPDATER_REL, select_files_for_mode
+def test_updater_only_mode_selects_the_complete_updater_folder():
+    from updater.actualizador import select_files_for_mode
 
     files = {
         "MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5),
-        UPDATER_REL: (Path(UPDATER_REL), sha(b"updater"), 7),
+        "Actualizador/MotorLocal-Actualizador.exe": (
+            Path("Actualizador/MotorLocal-Actualizador.exe"), sha(b"updater"), 7
+        ),
+        "Actualizador/_internal/python.dll": (
+            Path("Actualizador/_internal/python.dll"), sha(b"dll"), 3
+        ),
     }
     selected = select_files_for_mode(files, "updater")
-    assert set(selected) == {UPDATER_REL}
+    assert set(selected) == {
+        "Actualizador/MotorLocal-Actualizador.exe",
+        "Actualizador/_internal/python.dll",
+    }
 
 
-def test_updater_only_mode_requires_updater_in_package():
+def test_updater_only_mode_requires_the_executable_in_package():
     from updater.actualizador import select_files_for_mode
 
     with pytest.raises(RuntimeError, match="no contiene el actualizador"):
         select_files_for_mode({"MotorLocal.exe": (Path("MotorLocal.exe"), sha(b"motor"), 5)}, "updater")
+
+
+def test_extract_updater_package_restores_portable_folder(tmp_path):
+    archive_path = tmp_path / "updater.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("Actualizador/MotorLocal-Actualizador.exe", b"exe")
+        archive.writestr("Actualizador/_internal/python.dll", b"dll")
+    destination = tmp_path / "stage" / "Actualizador"
+    extracted = extract_updater_package(archive_path, destination)
+    assert extracted == destination
+    assert (destination / "MotorLocal-Actualizador.exe").read_bytes() == b"exe"
+    assert (destination / "_internal" / "python.dll").read_bytes() == b"dll"
+
+
+def test_extract_updater_package_rejects_files_outside_updater_folder(tmp_path):
+    archive_path = tmp_path / "updater.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("MotorLocal.exe", b"not updater")
+    with pytest.raises(RuntimeError, match="fuera de Actualizador"):
+        extract_updater_package(archive_path, tmp_path / "stage" / "Actualizador")
+
+
+def test_extract_updater_package_requires_internal_runtime(tmp_path):
+    archive_path = tmp_path / "updater.zip"
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("Actualizador/MotorLocal-Actualizador.exe", b"exe")
+    with pytest.raises(RuntimeError, match="_internal"):
+        extract_updater_package(archive_path, tmp_path / "stage" / "Actualizador")
 
 
 def test_unknown_update_mode_is_rejected():
@@ -224,3 +214,100 @@ def test_unknown_update_mode_is_rejected():
 
     with pytest.raises(RuntimeError, match="no válido"):
         select_files_for_mode({}, "everything")
+
+
+
+def test_preserve_latest_zip_keeps_only_one_verified_motorlocal_copy(tmp_path):
+    import json
+    from updater.actualizador import preserve_latest_zip
+
+    app_dir = tmp_path / "Instalacion"
+    (app_dir / "Datos" / "Actualizador" / "CopiasZIP").mkdir(parents=True)
+    backup = app_dir / "Datos" / "Actualizador" / "CopiasZIP"
+    (backup / "MotorLocal-Actualizacion-20261201.zip").write_bytes(b"old1")
+    (backup / "MotorLocal-Actualizacion-20261202.zip").write_bytes(b"old2")
+    source = tmp_path / "MotorLocal-Windows.zip"
+    source.write_bytes(b"verified-current")
+    package = {
+        "commit": "abc123",
+        "version": "0.1.0",
+        "package": {
+            "sha256": sha(b"verified-current"),
+            "size": len(b"verified-current"),
+        },
+    }
+
+    saved = preserve_latest_zip(source, app_dir, package)
+
+    assert saved.name == "MotorLocal-Windows-ultimo.zip"
+    assert saved.read_bytes() == b"verified-current"
+    assert sorted(p.name for p in backup.glob("MotorLocal-Windows-*.zip")) == [
+        "MotorLocal-Windows-ultimo.zip"
+    ]
+    metadata = json.loads((backup / "informacion.json").read_text(encoding="utf-8"))
+    assert metadata["commit"] == "abc123"
+    assert metadata["sha256"] == sha(b"verified-current")
+
+
+
+def test_cleanup_legacy_backups_preserves_configuration_and_latest_zip(tmp_path):
+    from updater.actualizador import cleanup_legacy_backups
+
+    state = tmp_path / "Datos" / "Actualizador"
+    for name in ("respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"):
+        folder = state / name
+        folder.mkdir(parents=True)
+        (folder / "old.dll").write_bytes(b"old")
+    (state / "config.json").parent.mkdir(parents=True, exist_ok=True)
+    (state / "config.json").write_text("{}", encoding="utf-8")
+    (state / "CopiasZIP").mkdir()
+    (state / "CopiasZIP" / "MotorLocal-Windows-ultimo.zip").write_bytes(b"latest")
+
+    cleanup_legacy_backups(state)
+
+    assert not any((state / name).exists() for name in (
+        "respaldo-anterior", "respaldo-en-curso", "respaldo-anterior-temporal"
+    ))
+    assert (state / "config.json").is_file()
+    assert (state / "CopiasZIP" / "MotorLocal-Windows-ultimo.zip").read_bytes() == b"latest"
+
+
+def test_close_motor_gracefully_requests_normal_close_without_force(tmp_path, monkeypatch):
+    import updater.actualizador as updater
+
+    calls = []
+    scans = {"count": 0}
+
+    class Process:
+        info = {"pid": 4321, "name": "MotorLocal.exe"}
+
+    def process_iter(_attrs):
+        scans["count"] += 1
+        return [Process()] if scans["count"] == 1 else []
+
+    monkeypatch.setattr(updater.psutil, "process_iter", process_iter)
+    monkeypatch.setattr(
+        updater.subprocess, "run",
+        lambda args, **kwargs: calls.append((args, kwargs))
+    )
+    monkeypatch.setattr(updater.time, "sleep", lambda _seconds: None)
+
+    updater.close_motor_gracefully(timeout=1)
+
+    assert calls
+    assert calls[0][0][:3] == ["taskkill", "/PID", "4321"]
+    assert "/F" not in calls[0][0]
+
+
+def test_close_motor_gracefully_aborts_if_application_stays_open(monkeypatch):
+    import updater.actualizador as updater
+
+    class Process:
+        info = {"pid": 4321, "name": "MotorLocal.exe"}
+
+    monkeypatch.setattr(updater.psutil, "process_iter", lambda _attrs: [Process()])
+    monkeypatch.setattr(updater.subprocess, "run", lambda *args, **kwargs: None)
+    monkeypatch.setattr(updater.time, "sleep", lambda _seconds: None)
+
+    with pytest.raises(RuntimeError, match="sigue abierto"):
+        updater.close_motor_gracefully(timeout=0)

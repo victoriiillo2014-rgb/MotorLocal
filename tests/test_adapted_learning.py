@@ -46,3 +46,37 @@ def test_tone_fantasy_alone_implies_fantasy_color():
     result = parse_adapted_response("Tono fantasía: Rosa pastel", CATALOGS)
     assert result["Color"] == "Fantasía"
     assert result["Tono fantasía"] == "Rosa pastel"
+
+
+
+def test_parses_hair_fall_direction_and_exact_location_as_free_text():
+    result = parse_adapted_response(
+        "Disposición del cabello: Suelto y cayendo hacia un lado\n"
+        "Lado de caída (imagen): Derecha de la imagen\n"
+        "Ubicación exacta de la caída: Sobre el hombro derecho de la imagen",
+        CATALOGS,
+    )
+    assert result["Disposición del cabello"] == "Suelto y cayendo hacia un lado"
+    assert result["Lado de caída (imagen)"] == "Derecha de la imagen"
+    assert result["Ubicación exacta de la caída"] == "Sobre el hombro derecho de la imagen"
+
+
+def test_custom_hair_fall_fields_ignore_non_determinable_values():
+    result = parse_adapted_response(
+        "Disposición del cabello: No determinable\n"
+        "Lado de caída (imagen): No determinable\n"
+        "Ubicación exacta de la caída: No determinable",
+        CATALOGS,
+    )
+    assert result == {}
+
+
+def test_google_prompt_explains_image_relative_left_and_right():
+    from motorlocal.core.adapted_learning import build_adapted_prompt
+
+    prompt = build_adapted_prompt(CATALOGS)
+    assert "Lado de caída (imagen)" in prompt
+    assert "Izquierda de la imagen" in prompt
+    assert "no a la anatomía de la persona" in prompt
+    assert "Ubicación exacta de la caída" in prompt
+    assert "Partición" in prompt

@@ -7,6 +7,7 @@ FIELDS = [
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
     "Capas y degradados", "Tipo de capas y degradados", "Partición",
     "Peluca o extensión", "Accesorios", "Tipo de accesorio", "Volumen", "Acabado",
+    "Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída",
 ]
 
 PARENT_OPTIONS = {
