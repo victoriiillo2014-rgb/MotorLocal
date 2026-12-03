@@ -63,6 +63,16 @@ def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
         catalog = load_catalog(catalog_dir / filename)
         catalogs[field] = [item["label"] for item in catalog["items"]]
     catalogs.update(PARENT_OPTIONS)
+    catalogs["Disposición del cabello"] = [
+        "Suelto hacia la izquierda de la imagen",
+        "Suelto hacia la derecha de la imagen",
+        "Suelto hacia ambos lados",
+        "Suelto hacia atrás (por detrás)",
+        "Caída hacia delante (tapando parte del rostro)",
+    ]
+    catalogs["Lado de caída (imagen)"] = [
+        "Izquierda de la imagen", "Derecha de la imagen", "Ambos lados",
+    ]
     volume = load_catalog(catalog_dir / "volumen_y_acabados.json")
     labels = [item["label"] for item in volume["items"]]
     catalogs["Volumen"] = [v for v in labels if v in {"Bajo", "Medio", "Alto", "Muy alto"}]
@@ -88,9 +98,14 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Si el color es Fantasía, añade obligatoriamente otra línea «Tono fantasía: valor» "
         "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
         "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
-        "Analiza también la disposición del cabello: si está suelto, recogido, echado hacia atrás o cae hacia un lado. "
+        "Analiza hacia dónde cae realmente el cabello; no describas aquí la raya ni la partición, que son un dato independiente. "
+        "En «Disposición del cabello» elige exclusivamente entre: «Suelto hacia la izquierda de la imagen», "
+        "«Suelto hacia la derecha de la imagen», «Suelto hacia ambos lados», "
+        "«Suelto hacia atrás (por detrás)» o «Caída hacia delante (tapando parte del rostro)». "
+        "No uses categorías de pelo recogido. Si no se distingue la caída, escribe «No determinable». "
         "Añade siempre estas tres categorías: «Disposición del cabello», «Lado de caída (imagen)» y «Ubicación exacta de la caída». "
-        "En «Lado de caída (imagen)» usa exclusivamente «Izquierda de la imagen», «Derecha de la imagen», «Ambos lados» o «No determinable». "
+        "En «Lado de caída (imagen)» usa exclusivamente «Izquierda de la imagen», «Derecha de la imagen», «Ambos lados» o «No determinable», "
+        "solo cuando corresponda a una caída lateral visible. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
         "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
         "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición». "
