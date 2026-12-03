@@ -71,7 +71,7 @@ def load_learning_catalogs(catalog_dir: Path) -> dict[str, list[str]]:
         "Hacia la izquierda de la imagen",
         "Hacia la derecha de la imagen",
         "Hacia ambos lados",
-        "Hacia atrás (por detrás)",
+        "Hacia la espalda",
         "Hacia delante (tapando parte del rostro)",
     ]
     volume = load_catalog(catalog_dir / "volumen_y_acabados.json")
@@ -108,14 +108,14 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "No confundas el color base con los tonos de las mechas. Si un dato no se distingue, escribe «No determinable».",
         "Analiza hacia dónde cae realmente el cabello; no describas aquí la raya ni la partición, que son un dato independiente. "
         "Añade una única categoría «Dirección de la caída» para cualquier peinado cuando la dirección sea visible: pelo suelto, coleta, trenza, moño o recogido. "
-        "Por ejemplo, dos trenzas boxeadoras pueden caer hacia ambos lados; una coleta puede caer hacia delante, atrás o a un lado. "
+        "Por ejemplo, dos trenzas boxeadoras pueden caer hacia ambos lados; una coleta puede caer hacia delante, hacia la espalda o a un lado. "
         "Elige entre «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen», «Hacia ambos lados», "
-        "«Hacia atrás (por detrás)» o «Hacia delante (tapando parte del rostro)». "
+        "«Hacia la espalda» o «Hacia delante (tapando parte del rostro)». "
         "Si hay una caída mixta o más compleja, descríbela brevemente en esa misma línea. Si no se distingue, escribe «No determinable». "
         "Los valores de dirección incluyen «Hacia la izquierda de la imagen», «Hacia la derecha de la imagen» y «Hacia ambos lados». "
         "No generes campos separados de disposición y lado: la dirección se registra una sola vez. "
         "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
-        "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
+        "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho y/o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
         "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición» "
         "y puede aparecer con casi cualquier peinado, también con coletas, moños o dos trenzas; "
         "indícala siempre que sea visible, sin deducirla cuando no se vea. "
