@@ -63,6 +63,10 @@ def is_field_applicable(field, attributes):
         }
         if _has(hairstyle, *token_by_field[field]):
             return True
+        if _has(hairstyle, "recog", "semirrecog"):
+            # Un recogido general puede incorporar trenzas, coletas o moños;
+            # mostramos esos detalles solo si el análisis ha detectado alguno.
+            return bool(attrs.get(field))
         if not hairstyle:
             # Compatibilidad con fichas antiguas que solo guardaban el detalle.
             return bool(attrs.get(field))
