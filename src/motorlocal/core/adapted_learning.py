@@ -46,6 +46,9 @@ FIELD_ALIASES = {
     "Tipo de accesorio": ("accesorio", "accesorios"),
     "Volumen": ("volumen",),
     "Acabado": ("acabado",),
+    "Disposición del cabello": ("disposición del cabello", "disposicion del cabello", "caída del cabello", "caida del cabello"),
+    "Lado de caída (imagen)": ("lado de caída (imagen)", "lado de caida (imagen)", "lado de caída", "lado de caida"),
+    "Ubicación exacta de la caída": ("ubicación exacta de la caída", "ubicacion exacta de la caida", "dónde cae el cabello", "donde cae el cabello"),
 }
 
 
@@ -85,6 +88,12 @@ def build_adapted_prompt(catalogs: dict[str, list[str]]) -> str:
         "Si el color es Fantasía, añade obligatoriamente otra línea «Tono fantasía: valor» "
         "y elige el tono más concreto posible del catálogo. No uses un tono fantasía si el color "
         "no es Fantasía. Si es Fantasía pero no se distingue el tono, escribe «No determinable».",
+        "Analiza también la disposición del cabello: si está suelto, recogido, echado hacia atrás o cae hacia un lado. "
+        "Añade siempre estas tres categorías: «Disposición del cabello», «Lado de caída (imagen)» y «Ubicación exacta de la caída». "
+        "En «Lado de caída (imagen)» usa exclusivamente «Izquierda de la imagen», «Derecha de la imagen», «Ambos lados» o «No determinable». "
+        "La izquierda y derecha se refieren SIEMPRE a lo que aparece a izquierda/derecha para quien mira la fotografía, no a la anatomía de la persona. "
+        "En «Ubicación exacta de la caída» describe dónde termina o reposa el cabello: por ejemplo, junto a la mejilla izquierda de la imagen, sobre el hombro derecho de la imagen, sobre ambos hombros, a la altura del pecho o por la espalda. Sé concreto y no deduzcas zonas ocultas. Si no se distingue, escribe «No determinable». "
+        "No confundas la raya/partición con el lado hacia el que cae el cabello. La raya se registra por separado en «Partición». "
         "Devuelve una línea por característica con este formato exacto: "
         "«Categoría: valor». Usa los nombres de categoría y valores del catálogo. "
         "No añadas explicaciones entre las líneas.",
@@ -152,6 +161,25 @@ def parse_adapted_response(text: str, catalogs: dict[str, list[str]]) -> dict[st
         folded = _fold(line)
         if not line:
             continue
+
+        # Campos descriptivos de caída: se admite texto libre para conservar la ubicación concreta.
+        if ":" in line:
+            raw_field, raw_value = line.split(":", 1)
+            field_key = _fold(raw_field.strip())
+            custom_fields = {
+                "disposicion del cabello": "Disposición del cabello",
+                "caida del cabello": "Disposición del cabello",
+                "lado de caida (imagen)": "Lado de caída (imagen)",
+                "lado de caida": "Lado de caída (imagen)",
+                "ubicacion exacta de la caida": "Ubicación exacta de la caída",
+                "donde cae el cabello": "Ubicación exacta de la caída",
+            }
+            custom_field = custom_fields.get(field_key)
+            custom_value = raw_value.strip().strip("«»\"")
+            if custom_field and custom_value and _fold(custom_value) not in {
+                "no determinable", "no identificado", "no especificado", "no visible"
+            }:
+                result[custom_field] = custom_value
 
         # El tono fantasía solo es válido cuando el color principal es Fantasía.
         if "fantasia" in folded and ("color" in folded or "tono" in folded):
