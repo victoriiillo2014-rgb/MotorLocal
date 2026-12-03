@@ -141,6 +141,16 @@ def download_verified(url, destination, expected_sha, expected_size, name):
     raise RuntimeError(f"No se pudo verificar {name} tras 3 intentos.\n{last_error}\nNo se ha instalado ningún archivo.")
 
 
+def select_files_for_mode(files, mode):
+    if mode == "motor":
+        return {name: item for name, item in files.items() if name != UPDATER_REL}
+    if mode == "updater":
+        if UPDATER_REL not in files:
+            raise RuntimeError("El ZIP no contiene el actualizador.")
+        return {UPDATER_REL: files[UPDATER_REL]}
+    raise RuntimeError("Tipo de actualización no válido.")
+
+
 def extract_verified_package(archive_path, stage, files):
     stage = Path(stage)
     with zipfile.ZipFile(archive_path, "r") as archive:
@@ -208,7 +218,7 @@ def find_motor_executable(root):
 
 
 class Updater:
-    def __init__(self, root, resume_root=None):
+    def __init__(self, root, resume_root=None, resume_updater=False):
         self.root = root
         root.title("Actualizador de MotorLocal")
         root.geometry("720x420")
@@ -232,21 +242,32 @@ class Updater:
         ttk.Progressbar(root, variable=self.progress, maximum=100).pack(fill="x", padx=22, pady=(2, 4))
         self.percent = tk.StringVar(value="0 %")
         ttk.Label(root, textvariable=self.percent).pack(anchor="e", padx=22)
-        self.button = ttk.Button(root, text="Buscar y actualizar", command=self.start)
-        self.button.pack(pady=14)
+        actions = ttk.Frame(root)
+        actions.pack(pady=14)
+        self.button_motor = ttk.Button(actions, text="Actualizar MotorLocal", command=lambda: self.start("motor"))
+        self.button_motor.pack(side="left", padx=6)
+        self.button_updater = ttk.Button(actions, text="Actualizar solo el actualizador", command=lambda: self.start("updater"))
+        self.button_updater.pack(side="left", padx=6)
+        self.action_buttons = (self.button_motor, self.button_updater)
         ttk.Label(root, text="No modifica el Cambiador, fotografías, referencias ni bases de datos.", wraplength=670).pack(pady=(0, 12))
         root.update_idletasks()
         x = (root.winfo_screenwidth() - root.winfo_width()) // 2
         y = (root.winfo_screenheight() - root.winfo_height()) // 2
         root.geometry(f"+{max(0,x)}+{max(0,y)}")
-        if resume_root:
+        if resume_root or resume_updater:
             try:
-                found = find_motor_executable(resume_root)
+                selected_root = resume_root or self.root_folder.get()
+                found = find_motor_executable(selected_root)
                 if found:
+                    self.root_folder.set(str(Path(selected_root)))
                     self.exe.set(str(found))
                     self.save_selection(found)
-                    self.status.set("Actualizador renovado. Continuando con la actualización…")
-                    self.root.after(700, lambda: self.start(auto=True))
+                    if resume_updater:
+                        self.status.set("Actualizador renovado. MotorLocal no se ha modificado.")
+                        self.root.after(700, lambda: messagebox.showinfo("Actualizador actualizado", "El actualizador se ha sustituido correctamente. MotorLocal no se ha modificado."))
+                    else:
+                        self.status.set("Actualizador renovado. Continuando con la actualización de MotorLocal…")
+                        self.root.after(700, lambda: self.start("motor", auto=True))
             except Exception as exc:
                 self.root.after(700, lambda error=str(exc): messagebox.showerror("No se pudo continuar", error))
 
@@ -274,7 +295,7 @@ class Updater:
             messagebox.showwarning("MotorLocal no encontrado", "Selecciona la carpeta principal que contiene MotorLocal."); return
         self.exe.set(str(found)); self.save_selection(found); self.status.set("MotorLocal localizado correctamente.")
 
-    def start(self, auto=False):
+    def start(self, mode="motor", auto=False):
         folder = Path(self.root_folder.get()).expanduser()
         if not folder.is_dir():
             messagebox.showwarning("Carpeta necesaria", "Selecciona primero la carpeta raíz."); return
@@ -285,10 +306,15 @@ class Updater:
         if found is None:
             messagebox.showwarning("MotorLocal no encontrado", "No aparece MotorLocal.exe en la carpeta seleccionada."); return
         self.exe.set(str(found)); self.save_selection(found)
-        if not auto and not messagebox.askyesno("Actualizar MotorLocal", f"Instalación localizada:\n{found}\n\nSe descargará el ZIP completo, se verificará su huella y cada archivo antes de instalarlo. Se conservará una copia del último ZIP y se hará copia de seguridad de los archivos sustituidos.\n\n¿Continuar?"):
+        title = "Actualizar MotorLocal" if mode == "motor" else "Actualizar solo el actualizador"
+        detail = ("Se actualizará únicamente MotorLocal. El actualizador que estás usando permanecerá intacto."
+                  if mode == "motor" else
+                  "Se sustituirá únicamente el actualizador. MotorLocal, sus archivos y tus datos permanecerán intactos.")
+        if not auto and not messagebox.askyesno(title, f"Instalación localizada:\n{found}\n\n{detail}\n\nSe descargará y verificará el paquete oficial antes de realizar cambios.\n\n¿Continuar?"):
             return
-        self.button.configure(state="disabled")
-        threading.Thread(target=self.update, daemon=True).start()
+        for button in self.action_buttons:
+            button.configure(state="disabled")
+        threading.Thread(target=self.update, args=(mode,), daemon=True).start()
 
     def ask_updater_replacement(self):
         event = threading.Event()
@@ -303,7 +329,7 @@ class Updater:
         event.wait()
         return answer['yes']
 
-    def handoff_updater_replacement(self, staged_exe, root_folder):
+    def handoff_updater_replacement(self, staged_exe, root_folder, resume_mode="motor"):
         current = Path(sys.executable).resolve()
         replacement = current.with_name(current.stem + '.nuevo.exe')
         shutil.copy2(staged_exe, replacement)
@@ -316,7 +342,8 @@ class Updater:
         script += 'if not errorlevel 1 (timeout /t 1 /nobreak >NUL & goto waitloop)\r\n'
         script += 'copy /Y "%SOURCE%" "%TARGET%.replacement" >NUL\r\n'
         script += 'if errorlevel 1 goto failed\r\nmove /Y "%TARGET%.replacement" "%TARGET%" >NUL\r\n'
-        script += 'start "" "%TARGET%" --resume-update --root "' + str(root_folder) + '"\r\ndel "%~f0"\r\nexit /b 0\r\n'
+        resume_flag = "--resume-updater" if resume_mode == "updater" else "--resume-update"
+        script += 'start "" "%TARGET%" ' + resume_flag + ' --root "' + str(root_folder) + '"\r\ndel "%~f0"\r\nexit /b 0\r\n'
         script += ':failed\r\necho No se pudo sustituir el actualizador.\r\npause\r\n'
         helper.write_text(script, encoding='utf-8')
         subprocess.Popen(['cmd.exe', '/c', 'start', '', str(helper)], cwd=str(current.parent), close_fds=True)
@@ -326,7 +353,7 @@ class Updater:
             self.progress.set(max(0, min(100, percent))); self.percent.set(f"{int(percent)} %"); self.status.set(status)
         self.root.after(0, apply)
 
-    def update(self):
+    def update(self, mode="motor"):
         target = Path(self.exe.get()).resolve().parent
         state_dir = target / "Datos" / "Actualizador"
         installed_manifest = state_dir / "install-manifest.json"
@@ -347,16 +374,22 @@ class Updater:
             stage = stage_root / "contenido"; stage.mkdir()
             self.ui(25, "Paquete verificado. Comprobando todos sus archivos…")
             extract_verified_package(zip_path, stage, files)
-            # The updater is distributed only inside the verified application ZIP.
             updater_item = files.get(UPDATER_REL)
-            if getattr(sys, 'frozen', False) and updater_item:
+            if mode == "updater":
+                if not getattr(sys, "frozen", False):
+                    raise RuntimeError("Para sustituir el actualizador debes ejecutar su archivo EXE.")
+                if not updater_item:
+                    raise RuntimeError("El ZIP no contiene el actualizador.")
                 staged_updater = stage / updater_item[0]
                 current_updater = Path(sys.executable).resolve()
-                if staged_updater.is_file() and digest(staged_updater) != digest(current_updater):
-                    self.ui(35, 'Hay una nueva versión del actualizador. Esperando confirmación…')
-                    if self.ask_updater_replacement():
-                        self.handoff_updater_replacement(staged_updater, self.root_folder.get())
-                        return
+                if digest(staged_updater) == digest(current_updater):
+                    self.ui(100, "El actualizador ya está en su última versión.")
+                    self.root.after(0, lambda: messagebox.showinfo("Actualizador al día", "El actualizador ya está actualizado. MotorLocal no se ha modificado."))
+                    return
+                self.ui(70, "Preparando la sustitución exclusiva del actualizador…")
+                self.handoff_updater_replacement(staged_updater, self.root_folder.get(), resume_mode="updater")
+                return
+            selected_files = select_files_for_mode(files, mode)
             state_dir.mkdir(parents=True, exist_ok=True)
             zip_backup = preserve_latest_zip(zip_path, state_dir, manifest)
             previous = {}
@@ -364,7 +397,7 @@ class Updater:
                 previous = json.loads(installed_manifest.read_text(encoding="utf-8")).get("files", {})
             except Exception:
                 pass
-            changed = [name for name, (rel, sha, size) in files.items() if not (target / rel).is_file() or digest(target / rel) != sha]
+            changed = [name for name, (rel, sha, size) in selected_files.items() if not (target / rel).is_file() or digest(target / rel) != sha]
             for name, old_sha in previous.items():
                 if name not in files:
                     rel = safe_path(name); local = target / rel
@@ -377,7 +410,7 @@ class Updater:
             state_dir.mkdir(parents=True, exist_ok=True)
             backup_work = prepare_rolling_backup(state_dir)
             for name in changed:
-                rel = files[name][0]; local = target / rel
+                rel = selected_files[name][0]; local = target / rel
                 if local.is_file():
                     saved = backup_work / rel; saved.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(local, saved)
             for name, local in removed:
@@ -392,7 +425,7 @@ class Updater:
             time.sleep(1)
             total = len(changed) + len(removed)
             for index, name in enumerate(changed, 1):
-                rel = files[name][0]; local = target / rel
+                rel = selected_files[name][0]; local = target / rel
                 local.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(stage / rel, local); applied.append(local)
                 self.ui(65 + index / max(total, 1) * 32, f"Instalando archivos verificados: {index}/{total}")
@@ -405,7 +438,7 @@ class Updater:
             backup = publish_rolling_backup(backup_work, state_dir)
             backup_work = None
             self.ui(100, "Actualización completada correctamente.")
-            msg = f"Archivos instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nZIP completo guardado:\n{zip_backup}\n\nCopia de seguridad de archivos sustituidos:\n{backup}\n\nTus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
+            msg = f"Archivos de MotorLocal instalados o actualizados: {len(changed)}\nArchivos antiguos retirados: {len(removed)}\n\nZIP completo guardado:\n{zip_backup}\n\nCopia de seguridad de archivos sustituidos:\n{backup}\n\nEl actualizador, tus fotografías, referencias, bases de datos y el Cambiador permanecen intactos."
             self.root.after(0, lambda: messagebox.showinfo("Actualización terminada", msg))
         except Exception as exc:
             for local in reversed(applied):
@@ -429,17 +462,18 @@ class Updater:
             if backup_work and backup_work.exists():
                 shutil.rmtree(backup_work, ignore_errors=True)
             shutil.rmtree(stage_root, ignore_errors=True)
-            self.root.after(0, lambda: self.button.configure(state="normal"))
+            self.root.after(0, lambda: [button.configure(state="normal") for button in self.action_buttons])
 
 
 if __name__ == "__main__":
     resume_root = None
-    if "--resume-update" in sys.argv:
+    resume_updater = "--resume-updater" in sys.argv
+    if "--resume-update" in sys.argv or resume_updater:
         try:
             resume_index = sys.argv.index("--root")
             resume_root = sys.argv[resume_index + 1]
         except (ValueError, IndexError):
             raise SystemExit("Falta la carpeta raíz para continuar la actualización.")
     root = tk.Tk()
-    Updater(root, resume_root=resume_root)
+    Updater(root, resume_root=resume_root, resume_updater=resume_updater)
     root.mainloop()

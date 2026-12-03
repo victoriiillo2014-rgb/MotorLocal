@@ -1,4 +1,5 @@
 from uuid import uuid4
+import os
 from pathlib import Path
 from datetime import datetime
 import shutil
@@ -20,6 +21,85 @@ from motorlocal.core.adapted_learning import (
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
+
+
+def copy_adapted_package_to_clipboard(package_dir: Path, prompt: str) -> None:
+    """Copia los archivos del paquete (CF_HDROP) y el prompt (CF_UNICODETEXT)."""
+    package_dir = Path(package_dir)
+    files = [str(path.resolve()) for path in package_dir.iterdir() if path.is_file()]
+    if not files:
+        raise RuntimeError("La carpeta del paquete no contiene archivos.")
+
+    if os.name != "nt":
+        QApplication.clipboard().setText(prompt)
+        raise OSError("La copia conjunta de archivos y texto está disponible en Windows.")
+
+    import ctypes
+    from ctypes import wintypes
+
+    file_data = ("\0".join(files) + "\0\0").encode("utf-16le")
+
+    class DROPFILES(ctypes.Structure):
+        _fields_ = [
+            ("pFiles", wintypes.DWORD),
+            ("pt_x", wintypes.LONG),
+            ("pt_y", wintypes.LONG),
+            ("fNC", wintypes.BOOL),
+            ("fWide", wintypes.BOOL),
+        ]
+
+    drop = DROPFILES(ctypes.sizeof(DROPFILES), 0, 0, False, True)
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GlobalAlloc.restype = wintypes.HGLOBAL
+    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalFree.restype = wintypes.HGLOBAL
+    kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    user32.SetClipboardData.restype = wintypes.HANDLE
+    user32.SetClipboardData.argtypes = [wintypes.UINT, wintypes.HANDLE]
+
+    hdrop = kernel32.GlobalAlloc(0x0002, ctypes.sizeof(drop) + len(file_data))
+    htext = None
+    if not hdrop:
+        raise OSError("No se pudo reservar memoria para copiar los archivos.")
+    try:
+        pointer = kernel32.GlobalLock(hdrop)
+        if not pointer:
+            raise OSError("No se pudo preparar la lista de archivos.")
+        ctypes.memmove(pointer, ctypes.byref(drop), ctypes.sizeof(drop))
+        ctypes.memmove(pointer + ctypes.sizeof(drop), file_data, len(file_data))
+        kernel32.GlobalUnlock(hdrop)
+
+        text_data = (prompt + "\0").encode("utf-16le")
+        htext = kernel32.GlobalAlloc(0x0002, len(text_data))
+        if not htext:
+            raise OSError("No se pudo reservar memoria para copiar el mensaje.")
+        text_pointer = kernel32.GlobalLock(htext)
+        if not text_pointer:
+            raise OSError("No se pudo preparar el texto del mensaje.")
+        ctypes.memmove(text_pointer, text_data, len(text_data))
+        kernel32.GlobalUnlock(htext)
+
+        if not user32.OpenClipboard(None):
+            raise OSError("Windows no ha permitido abrir el portapapeles.")
+        try:
+            user32.EmptyClipboard()
+            if not user32.SetClipboardData(15, hdrop):  # CF_HDROP
+                raise OSError("No se pudieron copiar los archivos del paquete.")
+            hdrop = None  # Windows pasa a ser propietario del bloque.
+            if not user32.SetClipboardData(13, htext):  # CF_UNICODETEXT
+                raise OSError("No se pudo copiar el texto del prompt.")
+            htext = None
+        finally:
+            user32.CloseClipboard()
+    finally:
+        if hdrop:
+            kernel32.GlobalFree(hdrop)
+        if htext:
+            kernel32.GlobalFree(htext)
 
 
 class MainWindow(QMainWindow):
@@ -463,21 +543,32 @@ class MainWindow(QMainWindow):
                 )
                 prompt_path = folder / "mensaje.txt"
                 prompt = prompt_path.read_text(encoding="utf-8")
-                # Igual que en Cambiador: dejar el mensaje listo para pegar,
-                # sin enviarlo ni adjuntar fotografías automáticamente.
-                QApplication.clipboard().setText(prompt)
-                adapted_status.setText(
-                    f"Paquete creado: {folder} · Mensaje copiado al portapapeles. "
-                    "Adjunta las dos fotografías y pega el mensaje."
-                )
+                # Igual que en Cambiador: archivos reales y texto del prompt
+                # en formatos distintos del mismo portapapeles de Windows.
+                try:
+                    copy_adapted_package_to_clipboard(folder, prompt)
+                    adapted_status.setText(
+                        f"Paquete creado: {folder} · Fotos, mensaje.txt y prompt copiados. "
+                        "Pégalos juntos en el chat."
+                    )
+                except Exception as copy_error:
+                    adapted_status.setText(
+                        f"Paquete creado en {folder}, pero no se pudo copiar al portapapeles."
+                    )
+                    QMessageBox.warning(
+                        dialog, "Paquete preparado",
+                        f"Los archivos están guardados en:\\n{folder}\\n\\n"
+                        f"No se pudieron copiar juntos al portapapeles:\\n{copy_error}"
+                    )
 
                 prompt_dialog = QDialog(dialog)
                 prompt_dialog.setWindowTitle("Mensaje de análisis · Copiado")
                 prompt_dialog.resize(760, 560)
                 prompt_layout = QVBoxLayout(prompt_dialog)
                 prompt_layout.addWidget(QLabel(
-                    "El mensaje completo ya está copiado. Pégalo directamente en Google/ChatGPT "
-                    "y adjunta foto_original y recorte_pelo desde esta carpeta:"
+                    "Se han copiado al mismo portapapeles los archivos foto_original, recorte_pelo y "
+                    "mensaje.txt, además del texto completo del prompt. Pulsa Ctrl+V en Google/ChatGPT "
+                    "para pegarlos juntos. Comprueba que las dos fotos aparecen como adjuntos:"
                 ))
                 folder_label = QLabel(str(folder))
                 folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -489,11 +580,20 @@ class MainWindow(QMainWindow):
                 prompt_layout.addWidget(prompt_view, 1)
                 prompt_buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
                 copy_again = prompt_buttons.addButton(
-                    "Copiar mensaje otra vez", QDialogButtonBox.ButtonRole.ActionRole
+                    "Copiar archivos y mensaje otra vez", QDialogButtonBox.ButtonRole.ActionRole
                 )
-                copy_again.clicked.connect(
-                    lambda: QApplication.clipboard().setText(prompt)
-                )
+                def copy_package_again():
+                    try:
+                        copy_adapted_package_to_clipboard(folder, prompt)
+                        adapted_status.setText(
+                            f"Fotos, mensaje.txt y prompt copiados otra vez desde: {folder}"
+                        )
+                    except Exception as copy_error:
+                        QMessageBox.warning(
+                            prompt_dialog, "No se pudo copiar el paquete",
+                            f"La carpeta sigue preparada en:\\n{folder}\\n\\n{copy_error}"
+                        )
+                copy_again.clicked.connect(copy_package_again)
                 prompt_buttons.rejected.connect(prompt_dialog.reject)
                 prompt_buttons.clicked.connect(
                     lambda button: prompt_dialog.accept()
