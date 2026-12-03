@@ -107,7 +107,7 @@ def test_imports_google_hair_fall_fields_with_full_location_text():
             ],
         },
     )
-    assert result["Dirección de la caída"] == "Suelto hacia la izquierda de la imagen"
+    assert result["Dirección de la caída"] == "Hacia la izquierda de la imagen"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == (
@@ -141,7 +141,7 @@ def test_direction_parser_handles_boxer_braids_and_legacy_side_alias():
     )
     assert result["Peinado"] == "Trenza"
     assert result["Trenza"] == "Doble"
-    assert result["Dirección de la caída"] == "Suelto hacia ambos lados"
+    assert result["Dirección de la caída"] == "Hacia ambos lados"
     assert "Disposición del cabello" not in result
     assert "Lado de caída (imagen)" not in result
     assert result["Ubicación exacta de la caída"] == (
