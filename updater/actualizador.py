@@ -4,6 +4,7 @@ import hashlib, json, os, shutil, subprocess, sys, tempfile, threading, time, ur
 from pathlib import Path, PurePosixPath
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+import psutil
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
 # El manifiesto y el ZIP se obtienen de la misma publicación distribution.
@@ -219,6 +220,41 @@ def cleanup_legacy_backups(state_dir):
         path = state_dir / name
         if path.is_dir():
             shutil.rmtree(path, ignore_errors=True)
+
+
+def running_motor_pids():
+    pids = []
+    for process in psutil.process_iter(["pid", "name"]):
+        try:
+            if (process.info.get("name") or "").casefold() == APP_NAME.casefold():
+                pids.append(int(process.info["pid"]))
+        except (psutil.NoSuchProcess, psutil.AccessDenied, KeyError, TypeError, ValueError):
+            continue
+    return pids
+
+
+def close_motor_gracefully(timeout=15):
+    """Solicita el cierre normal de MotorLocal y no fuerza la terminación."""
+    pids = running_motor_pids()
+    for pid in pids:
+        try:
+            subprocess.run(
+                ["taskkill", "/PID", str(pid), "/T"],
+                capture_output=True, timeout=8
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not running_motor_pids():
+            return
+        time.sleep(0.2)
+    if running_motor_pids():
+        raise RuntimeError(
+            "MotorLocal sigue abierto y no se ha podido cerrar correctamente. "
+            "Cierra MotorLocal y vuelve a pulsar «Actualizar». No se ha modificado ningún archivo."
+        )
 
 
 def find_motor_executable(root):
@@ -606,12 +642,7 @@ try {
                 (backup_work / "install-manifest.json").write_bytes(old_manifest)
 
             self.ui(65, "Todos los archivos están verificados. Cerrando MotorLocal…")
-            try:
-                subprocess.run(["taskkill", "/IM", APP_NAME, "/T", "/F"],
-                               capture_output=True, timeout=20)
-            except Exception:
-                pass
-            time.sleep(1)
+            close_motor_gracefully()
             total = len(changed) + len(removed)
             for index, name in enumerate(changed, 1):
                 rel = selected_files[name][0]
