@@ -6,7 +6,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
-MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
+# El manifiesto y el ZIP se obtienen de la misma publicación distribution.
+MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
 APP_NAME = "MotorLocal.exe"
 UPDATER_REL = "Actualizador/MotorLocal-Actualizador.exe"
 UPDATER_BUILD = "__BUILD_COMMIT__"
