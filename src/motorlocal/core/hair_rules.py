@@ -7,7 +7,7 @@ FIELDS = [
     "Peinado", "Corte", "Recogido", "Coleta", "Trenza", "Moño",
     "Capas y degradados", "Tipo de capas y degradados", "Partición",
     "Peluca o extensión", "Accesorios", "Tipo de accesorio", "Volumen", "Acabado",
-    "Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída",
+    "Dirección de la caída", "Ubicación exacta de la caída",
 ]
 
 PARENT_OPTIONS = {
@@ -38,13 +38,11 @@ def _has(value, *tokens):
 def is_field_applicable(field, attributes):
     """Indica si una categoría dependiente tiene sentido con los datos actuales."""
     attrs = attributes or {}
-    if field in {"Disposición del cabello", "Lado de caída (imagen)", "Ubicación exacta de la caída"}:
-        hairstyle = _text(attrs.get("Peinado")).casefold()
-        if not hairstyle:
-            return True
-        # La dirección de caída se pregunta para pelo suelto o parcialmente suelto.
-        # La raya, en cambio, permanece siempre independiente y disponible.
-        return any(token in hairstyle for token in ("suelto", "ondas", "rizos", "semirrecog"))
+    if field in {"Dirección de la caída", "Ubicación exacta de la caída"}:
+        # Cualquier peinado puede tener una dirección de caída visible:
+        # dos trenzas pueden caer a ambos lados, una coleta hacia delante, etc.
+        # Solo mostramos estos campos cuando ya se ha elegido un peinado.
+        return bool(_text(attrs.get("Peinado")))
     if field in DETAIL_FIELDS:
         parent = DETAIL_FIELDS[field]
         return _has(attrs.get(parent), "con flequillo") if parent == "Flequillo" else (
@@ -147,6 +145,33 @@ def normalize_attributes(attributes):
     for field in ("Coleta", "Trenza", "Moño", "Recogido"):
         if field in result and not is_field_applicable(field, result):
             result.pop(field, None)
+
+    # Unifica los dos campos antiguos de dirección en uno solo. Si ambos
+    # existen, prioriza la antigua disposición (más descriptiva) sobre el lado.
+    direction = result.get("Dirección de la caída", "")
+    if not direction:
+        disposition = result.pop("Disposición del cabello", "")
+        side = result.pop("Lado de caída (imagen)", "")
+        legacy = disposition or side
+        if legacy:
+            folded = legacy.casefold()
+            replacements = (
+                ("suelto hacia la izquierda de la imagen", "Hacia la izquierda de la imagen"),
+                ("suelto hacia la derecha de la imagen", "Hacia la derecha de la imagen"),
+                ("suelto hacia ambos lados", "Hacia ambos lados"),
+                ("suelto hacia atrás (por detrás)", "Hacia atrás (por detrás)"),
+                ("caída hacia delante (tapando parte del rostro)", "Hacia delante (tapando parte del rostro)"),
+                ("izquierda de la imagen", "Hacia la izquierda de la imagen"),
+                ("derecha de la imagen", "Hacia la derecha de la imagen"),
+                ("ambos lados", "Hacia ambos lados"),
+            )
+            result["Dirección de la caída"] = next(
+                (canonical for phrase, canonical in replacements if phrase in folded),
+                legacy,
+            )
+    else:
+        result.pop("Disposición del cabello", None)
+        result.pop("Lado de caída (imagen)", None)
 
     # La partición/raya no depende del peinado: puede coexistir con suelto,
     # coleta, moño, trenzas o cualquier otro estilo.
