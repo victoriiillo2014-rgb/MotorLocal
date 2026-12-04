@@ -194,11 +194,19 @@ def exam_from_references(
         face = analyze_face_landmarks(face_image_path)
         lines.extend(["", "REFERENCIAS ANATÓMICAS · FOTOGRAFÍA ORIGINAL"])
         lines.append(face.get("message", "No hay información anatómica disponible."))
-        if face.get("status") == "detected":
-            for name, point in face.get("points", {}).items():
+        if face.get("status") in {"detected", "partial"}:
+            for name, region in face.get("regions", {}).items():
+                center = region["center"]
+                bounds = region["bounds"]
                 lines.append(
-                    f"  - {name}: x={point['x_percent']}%, y={point['y_percent']}% de la imagen"
+                    f"  - {name}: centro ({center['x_percent']}%, {center['y_percent']}%); "
+                    f"límites x={bounds['left_percent']}–{bounds['right_percent']}%, "
+                    f"y={bounds['top_percent']}–{bounds['bottom_percent']}%"
                 )
+            for name, value in face.get("geometry", {}).items():
+                lines.append(f"  - Relación geométrica {name}: {value}")
+            for limitation in face.get("interpretation_limits", []):
+                lines.append(f"  - Límite: {limitation}")
         else:
             lines.append("No se utilizarán zonas ocultas como si fueran observaciones.")
     return "\n".join(lines)
