@@ -290,11 +290,11 @@ class MainWindow(QMainWindow):
         )
 
     def eventFilter(self, watched, event):
-        # Supr borra directamente la fotografía seleccionada en la lista.
+        # Supr solicita confirmación antes de borrar la fotografía seleccionada.
         if watched is self.list and event.type() == QEvent.Type.KeyPress:
             if event.key() == Qt.Key.Key_Delete:
                 if self.list.currentItem() is not None:
-                    self.delete_selected_image(confirm=False)
+                    self.delete_selected_image(confirm=True)
                 return True
         return super().eventFilter(watched, event)
 
