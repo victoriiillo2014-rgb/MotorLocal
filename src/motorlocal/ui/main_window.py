@@ -12,6 +12,8 @@ from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
+from motorlocal.core.image_hash import sha256_file
+from motorlocal.core.hair_exam import exclude_same_source_references
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
 from motorlocal.core.hair_rules import FALL_LOCATION_OPTIONS, PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
@@ -1070,6 +1072,11 @@ class MainWindow(QMainWindow):
         )
         if not image_path:
             return
+        try:
+            source_sha256 = sha256_file(image_path)
+        except OSError as exc:
+            QMessageBox.critical(self, "No se pudo leer la fotografía", str(exc))
+            return
 
         # Para evitar que el fondo contamine el análisis, se delimita el pelo
         # en el editor. Aquí no se piden características: eso lo hace el motor.
@@ -1085,9 +1092,15 @@ class MainWindow(QMainWindow):
                 self.hair = HairService(hair_db)
             # Solo se comparan recortes de cabello guardados como referencias.
             hair_rows = hair_db.execute(
-                "SELECT reference_id, attributes_json, crop_path FROM hair_references "
+                "SELECT reference_id, image_id, attributes_json, crop_path, source_sha256 FROM hair_references "
                 "WHERE crop_path IS NOT NULL AND crop_path != ''"
             ).fetchall()
+            # Las referencias antiguas ligadas a una foto importada obtienen
+            # su huella desde la base central; las nuevas la guardan directamente.
+            image_hashes = {
+                row["image_id"]: row["sha256"]
+                for row in self.central.execute("SELECT image_id, sha256 FROM images").fetchall()
+            }
             references = []
             for row in hair_rows:
                 crop_path = Path(row["crop_path"])
@@ -1097,15 +1110,21 @@ class MainWindow(QMainWindow):
                     attributes = json.loads(row["attributes_json"])
                 except (TypeError, json.JSONDecodeError):
                     continue
+                reference_source_sha256 = row["source_sha256"] or image_hashes.get(row["image_id"])
                 if crop_path.is_file() and isinstance(attributes, dict):
                     references.append({
                         "reference_id": row["reference_id"],
+                        "source_sha256": reference_source_sha256,
                         "path": str(crop_path),
                         "attributes": attributes,
                     })
         except Exception as exc:
             QMessageBox.critical(self, "No se pudo preparar el examen", str(exc))
             return
+
+        # Examen a ciegas: la foto actual nunca puede compararse consigo misma,
+        # aunque ya se hubiera aprendido y exista una ficha previa.
+        references = exclude_same_source_references(references, source_sha256)
 
         if not references:
             QMessageBox.information(
@@ -1123,6 +1142,7 @@ class MainWindow(QMainWindow):
         )
         self.exam_worker.exam_id = exam_id
         self.exam_worker.crop_path = str(analysis_path)
+        self.exam_worker.source_sha256 = source_sha256
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
@@ -1138,13 +1158,15 @@ class MainWindow(QMainWindow):
                 self,
                 exam_id=self.exam_worker.exam_id,
                 crop_path=self.exam_worker.crop_path,
+                source_sha256=self.exam_worker.source_sha256,
             )
             if dialog.exec() == QDialog.DialogCode.Accepted and dialog.feedback_entries:
                 try:
                     if self.hair is None:
                         self.hair = HairService(self.dbs.module("pelo"))
                     saved = self.hair.save_exam_feedback(
-                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries,
+                        source_sha256=dialog.source_sha256,
                     )
                     learning_id = self.hair.save_learning_example(
                         dialog.exam_id, dialog.crop_path, dialog.feedback_entries
