@@ -13,6 +13,8 @@ class HairService:
             self.db.execute("ALTER TABLE hair_references ADD COLUMN mask_path TEXT")
         if "crop_path" not in columns:
             self.db.execute("ALTER TABLE hair_references ADD COLUMN crop_path TEXT")
+        if "source_sha256" not in columns:
+            self.db.execute("ALTER TABLE hair_references ADD COLUMN source_sha256 TEXT")
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS hair_exam_feedback (
                 feedback_id TEXT PRIMARY KEY,
@@ -34,14 +36,14 @@ class HairService:
         """)
         self.db.commit()
 
-    def save(self, image_id, attributes, notes="", mask_path=None, crop_path=None):
+    def save(self, image_id, attributes, notes="", mask_path=None, crop_path=None, source_sha256=None):
         attributes = normalize_attributes(attributes)
         if not attributes:
             raise ValueError("No hay características coherentes para guardar.")
         reference_id = uuid4().hex
         self.db.execute(
-            "INSERT INTO hair_references(reference_id,image_id,attributes_json,notes,mask_path,crop_path) "
-            "VALUES(?,?,?,?,?,?)",
+            "INSERT INTO hair_references(reference_id,image_id,attributes_json,notes,mask_path,crop_path,source_sha256) "
+            "VALUES(?,?,?,?,?,?,?)",
             (
                 reference_id,
                 image_id,
@@ -49,6 +51,7 @@ class HairService:
                 notes,
                 mask_path,
                 crop_path,
+                source_sha256,
             ),
         )
         self.db.commit()
@@ -103,7 +106,7 @@ class HairService:
         self.db.commit()
         return saved
 
-    def save_learning_example(self, exam_id, crop_path, entries):
+    def save_learning_example(self, exam_id, crop_path, entries, source_sha256=None):
         """Añade el recorte examinado como ejemplo nuevo con etiquetas confirmadas."""
         attributes = {}
         for entry in entries:
@@ -150,6 +153,7 @@ class HairService:
             notes="Ejemplo de aprendizaje confirmado en examen local",
             mask_path=None,
             crop_path=str(crop_path),
+            source_sha256=source_sha256,
         )
 
     def feedback_count_for_reference(self, reference_id):
