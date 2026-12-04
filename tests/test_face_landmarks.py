@@ -9,7 +9,10 @@ def test_face_landmark_helper_averages_valid_points():
         SimpleNamespace(x=0.4, y=0.5),
         SimpleNamespace(x=1.5, y=0.5),
     ]
-    assert _valid_point(landmarks, (0, 1, 2)) == (0.3, 0.4)
+    point = _valid_point(landmarks, (0, 1, 2))
+    assert point is not None
+    assert abs(point[0] - 0.3) < 1e-9
+    assert abs(point[1] - 0.4) < 1e-9
 
 
 def test_face_landmark_helper_returns_none_without_valid_points():
