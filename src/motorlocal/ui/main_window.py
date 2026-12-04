@@ -343,22 +343,62 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
-        folder = QFileDialog.getExistingDirectory(
-            self, "Selecciona la carpeta de fotografías", ""
+        # El usuario elige primero si quiere importar una carpeta completa
+        # (incluidas sus subcarpetas) o fotografías sueltas.
+        choice = QMessageBox(self)
+        choice.setWindowTitle("Importar fotografías")
+        choice.setText("¿Qué deseas importar?")
+        folder_button = choice.addButton(
+            "Seleccionar carpeta", QMessageBox.ButtonRole.ActionRole
         )
-        if not folder:
-            return
-        supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-        paths = sorted(
-            (path for path in Path(folder).rglob("*")
-             if path.is_file() and path.suffix.lower() in supported),
-            key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+        files_button = choice.addButton(
+            "Seleccionar ficheros sueltos", QMessageBox.ButtonRole.ActionRole
         )
-        if not paths:
-            QMessageBox.information(
-                self, "Carpeta vacía",
-                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas.",
+        choice.addButton(QMessageBox.StandardButton.Cancel)
+        choice.exec()
+        selected = choice.clickedButton()
+        if selected is folder_button:
+            folder = QFileDialog.getExistingDirectory(
+                self, "Selecciona la carpeta de fotografías", ""
             )
+            if not folder:
+                return
+            supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+            paths = sorted(
+                (path for path in Path(folder).rglob("*")
+                 if path.is_file() and path.suffix.lower() in supported),
+                key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+            )
+            display_names = {
+                path: path.relative_to(folder).as_posix() for path in paths
+            }
+            empty_title = "Carpeta vacía"
+            empty_message = (
+                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas."
+            )
+        elif selected is files_button:
+            filenames, _ = QFileDialog.getOpenFileNames(
+                self,
+                "Selecciona fotografías",
+                "",
+                "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)",
+            )
+            if not filenames:
+                return
+            paths = sorted(
+                (Path(name) for name in filenames),
+                key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+            )
+            display_names = {
+                path: path.name for path in paths
+            }
+            empty_title = "Sin fotografías"
+            empty_message = "No se han seleccionado fotografías compatibles."
+        else:
+            return
+
+        if not paths:
+            QMessageBox.information(self, empty_title, empty_message)
             return
 
         added = duplicates = already_known = incomplete = 0
@@ -388,7 +428,7 @@ class MainWindow(QMainWindow):
                         attributes = json.loads(existing["attributes_json"] or "{}")
                     except (TypeError, json.JSONDecodeError):
                         attributes = {}
-                    display_name = path.relative_to(folder).as_posix()
+                    display_name = display_names[path]
                     if _is_learning_card_complete(attributes):
                         already_known += 1
                         known_names.append(display_name)
@@ -398,7 +438,7 @@ class MainWindow(QMainWindow):
                         learning_queue.append((image_id, True))
                         queued_ids.add(image_id)
                 else:
-                    pending_names.append(path.relative_to(folder).as_posix())
+                    pending_names.append(display_names[path])
                     learning_queue.append((image_id, False))
                     queued_ids.add(image_id)
             except Exception as exc:
