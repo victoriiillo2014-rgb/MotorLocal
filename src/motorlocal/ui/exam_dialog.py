@@ -30,17 +30,21 @@ class ExamWorker(QThread):
         references: list[dict],
         parent=None,
         display_path: str | None = None,
+        face_image_path: str | None = None,
     ):
         super().__init__(parent)
         self.image_path = image_path
         self.references = references
         self.display_path = display_path or image_path
+        self.face_image_path = face_image_path
         self.exam_id = ""
         self.crop_path = image_path
 
     def run(self):
         try:
-            result = run_local_hair_exam(self.image_path, self.references)
+            result = run_local_hair_exam(
+                self.image_path, self.references, face_image_path=self.face_image_path
+            )
         except Exception as exc:
             self.error_ready.emit(str(exc))
         else:
@@ -165,6 +169,25 @@ class ExamResultDialog(QDialog):
             ))
         layout.addWidget(image_label, 0, Qt.AlignmentFlag.AlignHCenter)
         image_label.setMaximumHeight(105)
+
+        anatomy_lines = []
+        in_anatomy = False
+        for line in result.splitlines():
+            if line.startswith("REFERENCIAS ANATÓMICAS ·"):
+                in_anatomy = True
+                continue
+            if in_anatomy and line.strip():
+                anatomy_lines.append(line.strip())
+        if anatomy_lines:
+            anatomy_label = QLabel(
+                "Análisis facial de apoyo (fotografía original):\\n"
+                + "\\n".join(anatomy_lines)
+            )
+            anatomy_label.setWordWrap(True)
+            anatomy_label.setStyleSheet(
+                "padding: 6px; background: palette(alternate-base); border-radius: 4px;"
+            )
+            layout.addWidget(anatomy_label)
 
         parsed = {}
         for line in result.splitlines():
