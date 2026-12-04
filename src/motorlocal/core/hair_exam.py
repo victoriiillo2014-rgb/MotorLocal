@@ -190,6 +190,16 @@ def exam_from_references(
     return "\n".join(lines)
 
 
+
+def exclude_same_source_references(references: list[dict], source_sha256: str | None) -> list[dict]:
+    """Evita que el examen use como pista una ficha aprendida de esa misma foto."""
+    if not source_sha256:
+        return list(references)
+    return [
+        reference for reference in references
+        if reference.get("source_sha256") != source_sha256
+    ]
+
 def run_local_hair_exam(selected_image: str | Path, references: list[dict]) -> str:
     try:
         return exam_from_references(selected_image, references)
