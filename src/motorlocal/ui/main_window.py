@@ -1166,10 +1166,10 @@ class MainWindow(QMainWindow):
                         self.hair = HairService(self.dbs.module("pelo"))
                     saved = self.hair.save_exam_feedback(
                         dialog.exam_id, dialog.crop_path, dialog.feedback_entries,
-                        source_sha256=dialog.source_sha256,
                     )
                     learning_id = self.hair.save_learning_example(
-                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries,
+                        source_sha256=dialog.source_sha256,
                     )
                     message = f"Se han guardado {saved} correcciones confirmadas."
                     if learning_id:
