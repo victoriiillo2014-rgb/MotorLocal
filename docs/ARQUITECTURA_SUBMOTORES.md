@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-MotorLocal se organiza como un motor principal que coordina módulos especializados. El análisis facial es un submotor de apoyo al análisis capilar: aporta referencias anatómicas observadas para situar la cara y entender las relaciones espaciales del cabello.
+MotorLocal se organiza como un motor principal que coordina módulos especializados. El análisis facial es un submotor de apoyo al análisis capilar: aporta referencias anatómicas estimadas por el modelo para ayudar a situar la cara y entender las relaciones espaciales del cabello.
 
 ## Submotor facial actual
 
@@ -20,11 +20,11 @@ Calcula relaciones 2D cuando existen suficientes anclas, como la inclinación ap
 
 ## Límites y abstención
 
-- Las coordenadas describen puntos que el modelo detectó; no son una reconstrucción anatómica.
+- Las coordenadas son estimaciones del modelo; no son una reconstrucción anatómica ni prueban que cada rasgo sea directamente visible.
 - La inclinación y las asimetrías son referencias proyectadas 2D, no una estimación fiable de pose 3D.
 - La ausencia de una región no significa que el rasgo no exista.
 - El óvalo facial no representa el contorno del cráneo ni la extensión del cabello.
-- El modelo no proporciona una medida fiable de oclusión por rasgo. No se debe afirmar que ha reconocido un ojo tapado, una nariz oculta o una zona de pelo invisible.
+- El modelo no proporciona una medida fiable de visibilidad u oclusión por rasgo. No se debe afirmar que ha reconocido como visible un ojo tapado, una nariz oculta o una zona de pelo invisible. Cada región queda marcada como estimación y con visibilidad no evaluada.
 - Si no hay señales suficientes, el submotor debe informar de ello y abstenerse.
 
 ## Integración con el submotor capilar
