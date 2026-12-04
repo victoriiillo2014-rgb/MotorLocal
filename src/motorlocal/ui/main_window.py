@@ -183,21 +183,21 @@ class MainWindow(QMainWindow):
         else:
             build_date = "compilación de desarrollo"
         self.build_info = QLabel(
-            f"Versión {VERSION} · Actualizado: {build_date} · "
-            f"Compilación: {BUILD_COMMIT[:7]}"
+            f"Versión {VERSION} · {build_date} · Compilación {BUILD_COMMIT[:7]}"
         )
         self.build_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.build_info.setMinimumHeight(20)
+        self.build_info.setMinimumHeight(22)
         self.build_info.setWordWrap(False)
-        self.build_info.setStyleSheet(
-            "QLabel { color: palette(text); font-size: 10px; padding-top: 2px; }"
+        self.build_info.setSizePolicy(
+            QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed
         )
-        footer = QHBoxLayout()
-        footer.setContentsMargins(0, 0, 0, 0)
-        footer.setSpacing(8)
-        footer.addWidget(self.status, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        footer.addWidget(self.build_info, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        lay.addLayout(footer, 0)
+        self.build_info.setStyleSheet(
+            "QLabel { color: palette(text); font-size: 10px; padding: 2px 0; }"
+        )
+        # Fila propia al pie: evita que el recuento de fotografías le quite
+        # espacio y termine ocultando la versión en ventanas estrechas.
+        lay.addWidget(self.status, 0, Qt.AlignmentFlag.AlignLeft)
+        lay.addWidget(self.build_info, 0, Qt.AlignmentFlag.AlignRight)
         self._preview_original = QPixmap()
 
         self.btn.clicked.connect(self.import_images)
@@ -284,15 +284,25 @@ class MainWindow(QMainWindow):
             return
         image_id = item.data(Qt.ItemDataRole.UserRole)
         if confirm:
-            answer = QMessageBox.warning(
-                self, "Borrar imagen importada",
+            confirmation = QMessageBox(
+                QMessageBox.Icon.Warning,
+                "Borrar imagen importada",
                 "Se eliminará esta imagen de la biblioteca de MotorLocal, junto con su miniatura, "
                 "máscaras, recortes y ficha de Pelo asociada. No se tocará el archivo original "
-                "que tengas fuera de MotorLocal ni las demás imágenes.\n\n¿Quieres continuar?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
+                "que tengas fuera de MotorLocal ni las demás imágenes.\\n\\n¿Quieres continuar?",
+                parent=self,
             )
-            if answer != QMessageBox.StandardButton.Yes:
+            confirm_button = confirmation.addButton(
+                "Confirmar", QMessageBox.ButtonRole.AcceptRole
+            )
+            cancel_button = confirmation.addButton(
+                "Cancelar", QMessageBox.ButtonRole.RejectRole
+            )
+            confirmation.setDefaultButton(confirm_button)
+            confirmation.setEscapeButton(cancel_button)
+            confirmation.exec()
+            # Intro confirma; Escape, la X y Cancelar conservan la fotografía.
+            if confirmation.clickedButton() is not confirm_button:
                 return
         try:
             hair_db = self.dbs.module("pelo")
@@ -343,22 +353,62 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
-        folder = QFileDialog.getExistingDirectory(
-            self, "Selecciona la carpeta de fotografías", ""
+        # El usuario elige primero si quiere importar una carpeta completa
+        # (incluidas sus subcarpetas) o fotografías sueltas.
+        choice = QMessageBox(self)
+        choice.setWindowTitle("Importar fotografías")
+        choice.setText("¿Qué deseas importar?")
+        folder_button = choice.addButton(
+            "Seleccionar carpeta", QMessageBox.ButtonRole.ActionRole
         )
-        if not folder:
-            return
-        supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
-        paths = sorted(
-            (path for path in Path(folder).rglob("*")
-             if path.is_file() and path.suffix.lower() in supported),
-            key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+        files_button = choice.addButton(
+            "Seleccionar ficheros sueltos", QMessageBox.ButtonRole.ActionRole
         )
-        if not paths:
-            QMessageBox.information(
-                self, "Carpeta vacía",
-                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas.",
+        choice.addButton(QMessageBox.StandardButton.Cancel)
+        choice.exec()
+        selected = choice.clickedButton()
+        if selected is folder_button:
+            folder = QFileDialog.getExistingDirectory(
+                self, "Selecciona la carpeta de fotografías", ""
             )
+            if not folder:
+                return
+            supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+            paths = sorted(
+                (path for path in Path(folder).rglob("*")
+                 if path.is_file() and path.suffix.lower() in supported),
+                key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+            )
+            display_names = {
+                path: path.relative_to(folder).as_posix() for path in paths
+            }
+            empty_title = "Carpeta vacía"
+            empty_message = (
+                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas."
+            )
+        elif selected is files_button:
+            filenames, _ = QFileDialog.getOpenFileNames(
+                self,
+                "Selecciona fotografías",
+                "",
+                "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)",
+            )
+            if not filenames:
+                return
+            paths = sorted(
+                (Path(name) for name in filenames),
+                key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+            )
+            display_names = {
+                path: path.name for path in paths
+            }
+            empty_title = "Sin fotografías"
+            empty_message = "No se han seleccionado fotografías compatibles."
+        else:
+            return
+
+        if not paths:
+            QMessageBox.information(self, empty_title, empty_message)
             return
 
         added = duplicates = already_known = incomplete = 0
@@ -388,7 +438,7 @@ class MainWindow(QMainWindow):
                         attributes = json.loads(existing["attributes_json"] or "{}")
                     except (TypeError, json.JSONDecodeError):
                         attributes = {}
-                    display_name = path.relative_to(folder).as_posix()
+                    display_name = display_names[path]
                     if _is_learning_card_complete(attributes):
                         already_known += 1
                         known_names.append(display_name)
@@ -398,7 +448,7 @@ class MainWindow(QMainWindow):
                         learning_queue.append((image_id, True))
                         queued_ids.add(image_id)
                 else:
-                    pending_names.append(path.relative_to(folder).as_posix())
+                    pending_names.append(display_names[path])
                     learning_queue.append((image_id, False))
                     queued_ids.add(image_id)
             except Exception as exc:
