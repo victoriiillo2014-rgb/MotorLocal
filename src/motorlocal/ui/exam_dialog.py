@@ -180,8 +180,7 @@ class ExamResultDialog(QDialog):
                 anatomy_lines.append(line.strip())
         if anatomy_lines:
             anatomy_label = QLabel(
-                "Análisis facial de apoyo (fotografía original):\\n"
-                + "\\n".join(anatomy_lines)
+                "Análisis facial de apoyo (fotografía original):" + chr(10) + chr(10).join(anatomy_lines)
             )
             anatomy_label.setWordWrap(True)
             anatomy_label.setStyleSheet(
