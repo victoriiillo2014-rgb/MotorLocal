@@ -94,7 +94,28 @@ def describe_hair_mask(image_path: str | Path) -> dict:
 
 
 def structure_similarity(first: np.ndarray, second: np.ndarray) -> float:
-    """Similitud de distribución de máscara; no equivale a reconocer un peinado."""
+    """Compara forma, proporción y distribución sin inferir un peinado."""
     if first.shape != second.shape or first.size != STRUCTURE_FEATURE_SIZE:
         return 0.0
-    return max(0.0, 1.0 - float(np.mean(np.abs(first - second))))
+    cursor = 0
+    grid_end = cursor + GRID_SIZE * GRID_SIZE
+    grid = float(np.mean(np.abs(first[cursor:grid_end] - second[cursor:grid_end])))
+    cursor = grid_end
+    row_end = cursor + ROW_BINS
+    rows = float(np.mean(np.abs(first[cursor:row_end] - second[cursor:row_end])))
+    cursor = row_end
+    col_end = cursor + COL_BINS
+    columns = float(np.mean(np.abs(first[cursor:col_end] - second[cursor:col_end])))
+    cursor = col_end
+    center_end = cursor + CENTERLINE_BINS
+    centerline = float(np.mean(np.abs(first[cursor:center_end] - second[cursor:center_end])))
+    cursor = center_end
+    proportions = float(np.mean(np.abs(first[cursor:] - second[cursor:])))
+    distance = (
+        0.20 * grid
+        + 0.15 * rows
+        + 0.15 * columns
+        + 0.15 * centerline
+        + 0.35 * proportions
+    )
+    return max(0.0, 1.0 - distance)
