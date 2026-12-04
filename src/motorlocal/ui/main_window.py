@@ -12,6 +12,8 @@ from PySide6.QtWidgets import *
 from motorlocal.config import ensure_data_layout
 from motorlocal.infrastructure.database.manager import DatabaseManager
 from motorlocal.core.image_importer import ImageImporter
+from motorlocal.core.image_hash import sha256_file
+from motorlocal.core.hair_exam import exclude_same_source_references
 from motorlocal.core.visual_library import VisualLibrary
 from motorlocal.core.catalog_loader import CatalogError, load_catalog
 from motorlocal.core.hair_rules import FALL_LOCATION_OPTIONS, PARENT_OPTIONS, filtered_options, is_field_applicable, normalize_attributes
@@ -21,6 +23,20 @@ from motorlocal.core.adapted_learning import (
 from motorlocal.modules.pelo.service import HairService
 from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
+
+
+def _is_learning_card_complete(attributes: dict) -> bool:
+    """Evita repetir el aprendizaje cuando la ficha ya aporta información suficiente."""
+    if not isinstance(attributes, dict):
+        return False
+    normalized = normalize_attributes(attributes)
+    ignored = {"", "no identificado", "no identificada", "no especificado", "no especificada", "no determinable"}
+    populated = {
+        key for key, value in normalized.items()
+        if value is not None and str(value).strip().casefold() not in ignored
+    }
+    core = {"Color", "Longitud", "Textura", "Peinado"}
+    return len(populated) >= 8 and len(populated.intersection(core)) >= 2
 
 
 def copy_adapted_package_to_clipboard(package_dir: Path, prompt: str) -> None:
@@ -316,48 +332,102 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
-        paths, _ = QFileDialog.getOpenFileNames(
-            self, "Importar imágenes", "",
-            "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)"
+        folder = QFileDialog.getExistingDirectory(
+            self, "Selecciona la carpeta de fotografías", ""
         )
-        added = duplicates = 0
+        if not folder:
+            return
+        supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+        paths = sorted(
+            (path for path in Path(folder).rglob("*")
+             if path.is_file() and path.suffix.lower() in supported),
+            key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+        )
+        if not paths:
+            QMessageBox.information(
+                self, "Carpeta vacía",
+                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas.",
+            )
+            return
+
+        added = duplicates = already_known = incomplete = 0
         errors = []
         learning_queue = []
+        queued_ids = set()
+        known_names = []
+        pending_names = []
+        if self.hair is None:
+            self.hair = HairService(self.dbs.module("pelo"))
+
         for path in paths:
             try:
                 image_id, is_new = self.importer.import_image(path)
                 added += int(is_new)
                 duplicates += int(not is_new)
-                if is_new:
-                    learning_queue.append((image_id, False))
-                else:
-                    if self.hair is None:
-                        self.hair = HairService(self.dbs.module("pelo"))
-                    existing = self.hair.db.execute(
-                        "SELECT reference_id FROM hair_references "
-                        "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
-                        (image_id,),
-                    ).fetchone()
-                    if existing and all(queued_id != image_id for queued_id, _ in learning_queue):
+                if image_id in queued_ids:
+                    continue
+
+                existing = self.hair.db.execute(
+                    "SELECT reference_id, attributes_json FROM hair_references "
+                    "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
+                    (image_id,),
+                ).fetchone()
+                if existing:
+                    try:
+                        attributes = json.loads(existing["attributes_json"] or "{}")
+                    except (TypeError, json.JSONDecodeError):
+                        attributes = {}
+                    display_name = path.relative_to(folder).as_posix()
+                    if _is_learning_card_complete(attributes):
+                        already_known += 1
+                        known_names.append(display_name)
+                    else:
+                        incomplete += 1
+                        pending_names.append(display_name + " (ficha incompleta)")
                         learning_queue.append((image_id, True))
+                        queued_ids.add(image_id)
+                else:
+                    pending_names.append(path.relative_to(folder).as_posix())
+                    learning_queue.append((image_id, False))
+                    queued_ids.add(image_id)
             except Exception as exc:
                 errors.append(Path(path).name + ": " + str(exc))
+
         self.load()
-        summary = f"Nuevas: {added} · duplicadas: {duplicates}"
+        summary = (
+            f"Fotografías encontradas: {len(paths)}\n"
+            f"Nuevas en la biblioteca: {added} · Ya importadas: {duplicates}\n"
+            f"Ya conocidas (ficha suficientemente completa): {already_known}\n"
+            f"Pendientes de aprendizaje: {len(learning_queue)}"
+        )
+        if incomplete:
+            summary += f"\nFichas existentes incompletas que se podrán completar: {incomplete}"
+        def names_preview(items):
+            shown = items[:8]
+            result = "\n".join("  • " + name for name in shown)
+            if len(items) > len(shown):
+                result += f"\n  • … y {len(items) - len(shown)} más"
+            return result
+        if known_names:
+            summary += "\n\nYa conocidas (se omitirán):\n" + names_preview(known_names)
+        if pending_names:
+            summary += "\n\nSe procesarán si aceptas:\n" + names_preview(pending_names)
         if errors:
-            summary += "\n" + "\n".join(errors)
-        QMessageBox.information(self, "Importación", summary)
+            summary += "\n\nNo se pudieron importar:\n" + "\n".join(errors)
         if learning_queue:
-            question = (
-                "¿Deseas hacer ahora el aprendizaje de las fotografías importadas? "
-                "Se abrirá la ventana habitual para ajustar la máscara y clasificar cada una."
+            summary += (
+                "\n\n¿Deseas continuar con el aprendizaje de las fotografías pendientes? "
+                "Las ya conocidas se omitirán."
             )
-            if QMessageBox.question(
-                self, "Iniciar aprendizaje", question,
+            answer = QMessageBox.question(
+                self, "Resumen de importación", summary,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,
-            ) == QMessageBox.StandardButton.Yes:
+            )
+            if answer == QMessageBox.StandardButton.Yes:
                 self.process_learning_queue(learning_queue)
+        else:
+            QMessageBox.information(self, "Resumen de importación", summary)
 
     def pending_image_ids(self):
         pending = []
@@ -1002,6 +1072,11 @@ class MainWindow(QMainWindow):
         )
         if not image_path:
             return
+        try:
+            source_sha256 = sha256_file(image_path)
+        except OSError as exc:
+            QMessageBox.critical(self, "No se pudo leer la fotografía", str(exc))
+            return
 
         # Para evitar que el fondo contamine el análisis, se delimita el pelo
         # en el editor. Aquí no se piden características: eso lo hace el motor.
@@ -1017,9 +1092,15 @@ class MainWindow(QMainWindow):
                 self.hair = HairService(hair_db)
             # Solo se comparan recortes de cabello guardados como referencias.
             hair_rows = hair_db.execute(
-                "SELECT reference_id, attributes_json, crop_path FROM hair_references "
+                "SELECT reference_id, image_id, attributes_json, crop_path, source_sha256 FROM hair_references "
                 "WHERE crop_path IS NOT NULL AND crop_path != ''"
             ).fetchall()
+            # Las referencias antiguas ligadas a una foto importada obtienen
+            # su huella desde la base central; las nuevas la guardan directamente.
+            image_hashes = {
+                row["image_id"]: row["sha256"]
+                for row in self.central.execute("SELECT image_id, sha256 FROM images").fetchall()
+            }
             references = []
             for row in hair_rows:
                 crop_path = Path(row["crop_path"])
@@ -1029,15 +1110,21 @@ class MainWindow(QMainWindow):
                     attributes = json.loads(row["attributes_json"])
                 except (TypeError, json.JSONDecodeError):
                     continue
+                reference_source_sha256 = row["source_sha256"] or image_hashes.get(row["image_id"])
                 if crop_path.is_file() and isinstance(attributes, dict):
                     references.append({
                         "reference_id": row["reference_id"],
+                        "source_sha256": reference_source_sha256,
                         "path": str(crop_path),
                         "attributes": attributes,
                     })
         except Exception as exc:
             QMessageBox.critical(self, "No se pudo preparar el examen", str(exc))
             return
+
+        # Examen a ciegas: la foto actual nunca puede compararse consigo misma,
+        # aunque ya se hubiera aprendido y exista una ficha previa.
+        references = exclude_same_source_references(references, source_sha256)
 
         if not references:
             QMessageBox.information(
@@ -1055,6 +1142,7 @@ class MainWindow(QMainWindow):
         )
         self.exam_worker.exam_id = exam_id
         self.exam_worker.crop_path = str(analysis_path)
+        self.exam_worker.source_sha256 = source_sha256
         self.exam_worker.result_ready.connect(self.show_vision_exam_result)
         self.exam_worker.error_ready.connect(self.show_vision_exam_error)
         self.exam_worker.finished.connect(self.vision_exam_finished)
@@ -1070,16 +1158,18 @@ class MainWindow(QMainWindow):
                 self,
                 exam_id=self.exam_worker.exam_id,
                 crop_path=self.exam_worker.crop_path,
+                source_sha256=self.exam_worker.source_sha256,
             )
             if dialog.exec() == QDialog.DialogCode.Accepted and dialog.feedback_entries:
                 try:
                     if self.hair is None:
                         self.hair = HairService(self.dbs.module("pelo"))
                     saved = self.hair.save_exam_feedback(
-                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries,
                     )
                     learning_id = self.hair.save_learning_example(
-                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries
+                        dialog.exam_id, dialog.crop_path, dialog.feedback_entries,
+                        source_sha256=dialog.source_sha256,
                     )
                     message = f"Se han guardado {saved} correcciones confirmadas."
                     if learning_id:

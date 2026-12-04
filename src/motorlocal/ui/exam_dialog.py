@@ -101,7 +101,7 @@ def _keep_one_side_choice(group, current, checked: bool):
 class ExamResultDialog(QDialog):
     def __init__(
         self, image_path: str, result: str, parent=None,
-        exam_id: str = "", crop_path: str = "",
+        exam_id: str = "", crop_path: str = "", source_sha256: str | None = None,
     ):
         super().__init__(parent)
         self.setWindowTitle("MotorLocal · Resultado y aprendizaje del examen")
@@ -113,6 +113,7 @@ class ExamResultDialog(QDialog):
         self.setMinimumSize(min(380, width), min(300, height))
         self.exam_id = exam_id
         self.crop_path = crop_path
+        self.source_sha256 = source_sha256
         self.feedback_entries = []
         self.reference_id = ""
         layout = QVBoxLayout(self)

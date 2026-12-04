@@ -9,6 +9,7 @@ from motorlocal.core.hair_exam import (
     _feature_vector,
     _similarity,
     exam_from_references,
+    exclude_same_source_references,
 )
 
 
@@ -80,7 +81,7 @@ def test_unknown_attributes_are_reported_instead_of_guessed(tmp_path: Path):
     assert "• Longitud: No identificado" in result
 
 
-def test_attributes_are_not_merged_from_different_reference_cards(tmp_path: Path):
+def test_attributes_are_compared_independently_across_reference_cards(tmp_path: Path):
     first = tmp_path / "first.png"
     second = tmp_path / "second.png"
     selected = tmp_path / "selected.png"
@@ -93,8 +94,8 @@ def test_attributes_are_not_merged_from_different_reference_cards(tmp_path: Path
         {"path": str(second), "attributes": {"Textura": "Ondulado"}},
     ])
     assert "• Color: Castaño" in result
-    assert "• Textura: No identificado" in result
-    assert "No se han combinado características de fichas distintas" in result
+    assert "• Textura: Ondulado" in result
+    assert "contrastado por separado" in result
 
 
 def test_close_conflicting_references_force_attribute_abstention(tmp_path: Path):
@@ -131,3 +132,25 @@ def test_achromatic_hair_matches_same_achromatic_reference(tmp_path: Path, color
     ])
     assert f"• Color: {label}" in result
     assert "NO SE PUEDE IDENTIFICAR CON SEGURIDAD" not in result
+
+
+
+def test_blind_exam_excludes_reference_from_the_exact_same_source_photo():
+    references = [
+        {"reference_id": "same", "source_sha256": "abc", "attributes": {"Color": "Negro"}},
+        {"reference_id": "other", "source_sha256": "def", "attributes": {"Color": "Castaño"}},
+        {"reference_id": "legacy", "source_sha256": None, "attributes": {"Color": "Rubio"}},
+    ]
+
+    filtered = exclude_same_source_references(references, "abc")
+
+    assert [item["reference_id"] for item in filtered] == ["other", "legacy"]
+
+
+def test_blind_exam_keeps_all_references_when_source_fingerprint_is_unknown():
+    references = [
+        {"reference_id": "one", "source_sha256": "abc"},
+        {"reference_id": "two", "source_sha256": "def"},
+    ]
+
+    assert exclude_same_source_references(references, None) == references
