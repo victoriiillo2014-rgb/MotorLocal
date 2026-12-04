@@ -32,6 +32,8 @@ def test_region_returns_center_and_bounds_in_normalized_percentages():
     assert result["bounds"]["left_percent"] == 20.0
     assert result["bounds"]["right_percent"] == 40.0
     assert result["landmark_count"] == 2
+    assert result["coordinate_source"] == "model_estimate"
+    assert result["visibility_status"] == "not_assessed"
 
 
 def test_geometry_uses_only_available_eye_and_nose_anchors():
