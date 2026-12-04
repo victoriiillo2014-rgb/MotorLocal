@@ -23,6 +23,20 @@ from motorlocal.modules.pelo.mask_editor import HairMaskEditor
 from motorlocal.build_info import VERSION, BUILD_TIMESTAMP, BUILD_COMMIT
 
 
+def _is_learning_card_complete(attributes: dict) -> bool:
+    """Evita repetir el aprendizaje cuando la ficha ya aporta información suficiente."""
+    if not isinstance(attributes, dict):
+        return False
+    normalized = normalize_attributes(attributes)
+    ignored = {"", "no identificado", "no identificada", "no especificado", "no especificada", "no determinable"}
+    populated = {
+        key for key, value in normalized.items()
+        if value is not None and str(value).strip().casefold() not in ignored
+    }
+    core = {"Color", "Longitud", "Textura", "Peinado"}
+    return len(populated) >= 8 and len(populated.intersection(core)) >= 2
+
+
 def copy_adapted_package_to_clipboard(package_dir: Path, prompt: str) -> None:
     """Copia los archivos del paquete (CF_HDROP) y el prompt (CF_UNICODETEXT)."""
     package_dir = Path(package_dir)
@@ -316,48 +330,86 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "No se pudo borrar la imagen", str(exc))
 
     def import_images(self):
-        paths, _ = QFileDialog.getOpenFileNames(
-            self, "Importar imágenes", "",
-            "Imágenes (*.jpg *.jpeg *.png *.bmp *.webp *.tif *.tiff)"
+        folder = QFileDialog.getExistingDirectory(
+            self, "Selecciona la carpeta de fotografías", ""
         )
-        added = duplicates = 0
+        if not folder:
+            return
+        supported = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+        paths = sorted(
+            (path for path in Path(folder).rglob("*")
+             if path.is_file() and path.suffix.lower() in supported),
+            key=lambda path: (path.parent.as_posix().casefold(), path.name.casefold()),
+        )
+        if not paths:
+            QMessageBox.information(
+                self, "Carpeta vacía",
+                "No se han encontrado fotografías compatibles en esa carpeta ni en sus subcarpetas.",
+            )
+            return
+
+        added = duplicates = already_known = incomplete = 0
         errors = []
         learning_queue = []
+        queued_ids = set()
+        if self.hair is None:
+            self.hair = HairService(self.dbs.module("pelo"))
+
         for path in paths:
             try:
                 image_id, is_new = self.importer.import_image(path)
                 added += int(is_new)
                 duplicates += int(not is_new)
-                if is_new:
-                    learning_queue.append((image_id, False))
-                else:
-                    if self.hair is None:
-                        self.hair = HairService(self.dbs.module("pelo"))
-                    existing = self.hair.db.execute(
-                        "SELECT reference_id FROM hair_references "
-                        "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
-                        (image_id,),
-                    ).fetchone()
-                    if existing and all(queued_id != image_id for queued_id, _ in learning_queue):
+                if image_id in queued_ids:
+                    continue
+
+                existing = self.hair.db.execute(
+                    "SELECT reference_id, attributes_json FROM hair_references "
+                    "WHERE image_id=? ORDER BY created_at DESC LIMIT 1",
+                    (image_id,),
+                ).fetchone()
+                if existing:
+                    try:
+                        attributes = json.loads(existing["attributes_json"] or "{}")
+                    except (TypeError, json.JSONDecodeError):
+                        attributes = {}
+                    if _is_learning_card_complete(attributes):
+                        already_known += 1
+                    else:
+                        incomplete += 1
                         learning_queue.append((image_id, True))
+                        queued_ids.add(image_id)
+                else:
+                    learning_queue.append((image_id, False))
+                    queued_ids.add(image_id)
             except Exception as exc:
                 errors.append(Path(path).name + ": " + str(exc))
+
         self.load()
-        summary = f"Nuevas: {added} · duplicadas: {duplicates}"
+        summary = (
+            f"Fotografías encontradas: {len(paths)}\n"
+            f"Nuevas en la biblioteca: {added} · Ya importadas: {duplicates}\n"
+            f"Ya conocidas (ficha suficientemente completa): {already_known}\n"
+            f"Pendientes de aprendizaje: {len(learning_queue)}"
+        )
+        if incomplete:
+            summary += f"\nFichas existentes incompletas que se podrán completar: {incomplete}"
         if errors:
-            summary += "\n" + "\n".join(errors)
-        QMessageBox.information(self, "Importación", summary)
+            summary += "\n\nNo se pudieron importar:\n" + "\n".join(errors)
         if learning_queue:
-            question = (
-                "¿Deseas hacer ahora el aprendizaje de las fotografías importadas? "
-                "Se abrirá la ventana habitual para ajustar la máscara y clasificar cada una."
+            summary += (
+                "\n\n¿Deseas continuar con el aprendizaje de las fotografías pendientes? "
+                "Las ya conocidas se omitirán."
             )
-            if QMessageBox.question(
-                self, "Iniciar aprendizaje", question,
+            answer = QMessageBox.question(
+                self, "Resumen de importación", summary,
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,
-            ) == QMessageBox.StandardButton.Yes:
+            )
+            if answer == QMessageBox.StandardButton.Yes:
                 self.process_learning_queue(learning_queue)
+        else:
+            QMessageBox.information(self, "Resumen de importación", summary)
 
     def pending_image_ids(self):
         pending = []
