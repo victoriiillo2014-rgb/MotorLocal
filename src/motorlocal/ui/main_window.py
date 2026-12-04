@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from datetime import datetime
 import shutil
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QEvent
 import json
 from motorlocal.ui.exam_dialog import ExamResultDialog, ExamWorker
 from motorlocal.ui.window_utils import fit_and_center_window, center_dialog_on_parent
@@ -156,6 +156,7 @@ class MainWindow(QMainWindow):
         split.setChildrenCollapsible(False)
         self.list = QListWidget()
         self.list.setMinimumWidth(260)
+        self.list.installEventFilter(self)
         self.preview = QLabel("Selecciona una imagen")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(300, 220)
@@ -268,21 +269,31 @@ class MainWindow(QMainWindow):
             f"Pendientes: {sum(1 for row in image_rows if not classified.get(row['image_id'], (0, 0))[0])}"
         )
 
-    def delete_selected_image(self):
+    def eventFilter(self, watched, event):
+        # Supr borra directamente la fotografía seleccionada en la lista.
+        if watched is self.list and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Delete:
+                if self.list.currentItem() is not None:
+                    self.delete_selected_image(confirm=False)
+                return True
+        return super().eventFilter(watched, event)
+
+    def delete_selected_image(self, confirm=True):
         item = self.list.currentItem()
         if item is None:
             return
         image_id = item.data(Qt.ItemDataRole.UserRole)
-        answer = QMessageBox.warning(
-            self, "Borrar imagen importada",
-            "Se eliminará esta imagen de la biblioteca de MotorLocal, junto con su miniatura, "
-            "máscaras, recortes y ficha de Pelo asociada. No se tocará el archivo original "
-            "que tengas fuera de MotorLocal ni las demás imágenes.\n\n¿Quieres continuar?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
+        if confirm:
+            answer = QMessageBox.warning(
+                self, "Borrar imagen importada",
+                "Se eliminará esta imagen de la biblioteca de MotorLocal, junto con su miniatura, "
+                "máscaras, recortes y ficha de Pelo asociada. No se tocará el archivo original "
+                "que tengas fuera de MotorLocal ni las demás imágenes.\n\n¿Quieres continuar?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
         try:
             hair_db = self.dbs.module("pelo")
             refs = hair_db.execute(
