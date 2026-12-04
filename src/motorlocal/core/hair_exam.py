@@ -157,6 +157,7 @@ def exam_from_references(
         "",
         "Cada característica se ha contrastado por separado con todas las referencias "
         "que contienen ese dato. No se ha elegido una única ficha ganadora.",
+        "No se han generado características por aproximación cuando falta evidencia suficiente.",
     ]
     identified = 0
     for field in FIELDS:
