@@ -7,6 +7,7 @@ from PIL import Image, ImageOps, ImageFilter
 
 from motorlocal.core.hair_rules import FIELDS, normalize_attributes
 from motorlocal.core.face_landmarks import analyze_face_landmarks
+from motorlocal.core.hair_structure import describe_hair_mask, structure_similarity
 
 
 class LocalExamError(RuntimeError):
@@ -62,7 +63,9 @@ def _feature_vector(path: str | Path) -> np.ndarray:
     ).reshape(-1) / 255.0
     edges = np.asarray(gray_image.filter(ImageFilter.FIND_EDGES), dtype=np.float32)
     edge_hist, _ = np.histogram(edges[alpha], bins=8, range=(0, 256))
-    return np.concatenate((hue, saturation, value, spatial, normalized(edge_hist))).astype(np.float32)
+    visual = np.concatenate((hue, saturation, value, spatial, normalized(edge_hist))).astype(np.float32)
+    structure = describe_hair_mask(path)["vector"]
+    return np.concatenate((visual, structure)).astype(np.float32)
 
 
 def _color_similarity(a: np.ndarray, b: np.ndarray) -> float:
@@ -85,8 +88,13 @@ def _edge_similarity(a: np.ndarray, b: np.ndarray) -> float:
     return _cosine(a[290:298], b[290:298])
 
 
+def _structure_similarity(a: np.ndarray, b: np.ndarray) -> float:
+    return structure_similarity(a[298:], b[298:])
+
+
 def _similarity(a: np.ndarray, b: np.ndarray) -> float:
-    return 0.80 * _color_similarity(a, b) + 0.15 * _spatial_similarity(a, b) + 0.05 * _edge_similarity(a, b)
+    visual = 0.76 * _color_similarity(a, b) + 0.14 * _spatial_similarity(a, b) + 0.05 * _edge_similarity(a, b)
+    return visual + 0.05 * _structure_similarity(a, b)
 
 
 def _attribute_similarity(field: str, a: np.ndarray, b: np.ndarray) -> float:
@@ -104,7 +112,11 @@ def _attribute_similarity(field: str, a: np.ndarray, b: np.ndarray) -> float:
     if field in texture_fields:
         return 0.35 * _spatial_similarity(a, b) + 0.65 * _edge_similarity(a, b)
     if field in shape_fields:
-        return 0.75 * _spatial_similarity(a, b) + 0.25 * _edge_similarity(a, b)
+        return (
+            0.40 * _spatial_similarity(a, b)
+            + 0.15 * _edge_similarity(a, b)
+            + 0.45 * _structure_similarity(a, b)
+        )
     return _similarity(a, b)
 
 
@@ -190,6 +202,32 @@ def exam_from_references(
         "Los campos sin evidencia suficiente o con referencias cercanas contradictorias "
         "se dejan como «No identificado».",
     ])
+    try:
+        structure = describe_hair_mask(selected_image)
+        lines.extend(["", "ESTRUCTURA CAPILAR OBSERVABLE · MÁSCARA DEL RECORTE"])
+        lines.append(
+            f"Distribución de la máscara: {structure['alpha_coverage'] * 100:.1f}% del recorte; "
+            f"relación ancho/alto {structure['aspect_ratio']:.2f}."
+        )
+        bounds = structure["hair_bounds"]
+        lines.append(
+            "Límites de la selección: "
+            f"izquierda {bounds['left_percent']}%, arriba {bounds['top_percent']}%, "
+            f"derecha {bounds['right_percent']}%, abajo {bounds['bottom_percent']}%."
+        )
+        if structure["rectangular_selection"]:
+            lines.append(
+                "La máscara ocupa prácticamente todo el recorte: parece una selección rectangular. "
+                "No aporta un contorno capilar segmentado y no permite inferir trenzas, coletas, moños ni caída."
+            )
+        else:
+            lines.append(
+                "La máscara conserva un contorno parcial. Se usa su distribución espacial para comparar "
+                "la forma con referencias, pero no se etiqueta automáticamente como trenza, coleta o moño."
+            )
+    except (OSError, ValueError) as exc:
+        lines.extend(["", "ESTRUCTURA CAPILAR: no disponible", str(exc)])
+
     if face_image_path:
         face = analyze_face_landmarks(face_image_path)
         lines.extend(["", "REFERENCIAS ANATÓMICAS · FOTOGRAFÍA ORIGINAL"])
