@@ -352,6 +352,8 @@ class MainWindow(QMainWindow):
         errors = []
         learning_queue = []
         queued_ids = set()
+        known_names = []
+        pending_names = []
         if self.hair is None:
             self.hair = HairService(self.dbs.module("pelo"))
 
@@ -373,13 +375,17 @@ class MainWindow(QMainWindow):
                         attributes = json.loads(existing["attributes_json"] or "{}")
                     except (TypeError, json.JSONDecodeError):
                         attributes = {}
+                    display_name = path.relative_to(folder).as_posix()
                     if _is_learning_card_complete(attributes):
                         already_known += 1
+                        known_names.append(display_name)
                     else:
                         incomplete += 1
+                        pending_names.append(display_name + " (ficha incompleta)")
                         learning_queue.append((image_id, True))
                         queued_ids.add(image_id)
                 else:
+                    pending_names.append(path.relative_to(folder).as_posix())
                     learning_queue.append((image_id, False))
                     queued_ids.add(image_id)
             except Exception as exc:
@@ -394,6 +400,16 @@ class MainWindow(QMainWindow):
         )
         if incomplete:
             summary += f"\nFichas existentes incompletas que se podrán completar: {incomplete}"
+        def names_preview(items):
+            shown = items[:8]
+            result = "\n".join("  • " + name for name in shown)
+            if len(items) > len(shown):
+                result += f"\n  • … y {len(items) - len(shown)} más"
+            return result
+        if known_names:
+            summary += "\n\nYa conocidas (se omitirán):\n" + names_preview(known_names)
+        if pending_names:
+            summary += "\n\nSe procesarán si aceptas:\n" + names_preview(pending_names)
         if errors:
             summary += "\n\nNo se pudieron importar:\n" + "\n".join(errors)
         if learning_queue:
