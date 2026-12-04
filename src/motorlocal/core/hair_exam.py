@@ -178,6 +178,9 @@ def exam_from_references(
                 identified += 1
         lines.append(f"• {field}: {result}")
 
+    if identified == 0:
+        lines[0] = "EXAMEN LOCAL · NO SE PUEDE IDENTIFICAR CON SEGURIDAD"
+
     lines.extend([
         "",
         f"Características identificadas con referencias independientes: {identified} de {len(FIELDS)}.",
