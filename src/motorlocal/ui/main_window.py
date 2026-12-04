@@ -357,8 +357,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.Yes,
             ) == QMessageBox.StandardButton.Yes:
-                for image_id, update_existing in learning_queue:
-                    self.classify_image(image_id, update_existing=update_existing)
+                self.process_learning_queue(learning_queue)
 
     def pending_image_ids(self):
         pending = []
@@ -379,9 +378,31 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.Yes,
         )
         if answer == QMessageBox.StandardButton.Yes:
-            for image_id in pending:
-                self.classify_image(image_id)
-                self.load()
+            self.process_learning_queue([(image_id, False) for image_id in pending])
+
+    def process_learning_queue(self, learning_queue):
+        """Guía el aprendizaje de una tanda y permite retomarlo más tarde."""
+        queue = list(learning_queue)
+        for index, (image_id, update_existing) in enumerate(queue):
+            saved = self.classify_image(image_id, update_existing=update_existing)
+            self.load()
+            if not saved:
+                # Si se cancela una fotografía, se detiene la tanda.
+                # Las nuevas que quedan sin clasificar seguirán pendientes
+                # y se ofrecerán al volver a abrir MotorLocal.
+                return
+            if index < len(queue) - 1:
+                remaining = len(queue) - index - 1
+                answer = QMessageBox.question(
+                    self,
+                    "Siguiente fotografía",
+                    f"Fotografía guardada. Quedan {remaining} fotografías de esta tanda. "
+                    "¿Deseas hacer ahora el aprendizaje de la siguiente fotografía?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
+                )
+                if answer != QMessageBox.StandardButton.Yes:
+                    return
 
     def show_image(self, item, previous=None):
         if not item:
@@ -418,7 +439,7 @@ class MainWindow(QMainWindow):
             item = self.list.currentItem()
             if not item:
                 QMessageBox.warning(self, "Selecciona imagen", "Selecciona primero una fotografía.")
-                return
+                return False
             image_id = item.data(Qt.ItemDataRole.UserRole)
         else:
             image_id = target_image_id
@@ -438,7 +459,7 @@ class MainWindow(QMainWindow):
         ).fetchone()
         if not row:
             QMessageBox.critical(self, "Imagen no encontrada", "No se localizó el original en la base central.")
-            return
+            return False
         original_path = self.root / row["relative_path"]
         initial_mask_path = None
         if existing_reference and existing_reference["mask_path"]:
@@ -449,7 +470,7 @@ class MainWindow(QMainWindow):
             initial_mask_path=initial_mask_path,
         )
         if editor.exec() != QDialog.DialogCode.Accepted or not editor.saved_paths:
-            return
+            return False
 
         dialog = QDialog(self)
         dialog.setWindowTitle(
@@ -945,7 +966,7 @@ class MainWindow(QMainWindow):
                     attrs[key] = selected
             if not attrs:
                 QMessageBox.warning(self, "Sin datos", "Selecciona alguna característica.")
-                return
+                return False
             if self.hair is None:
                 self.hair = HairService(self.dbs.module("pelo"))
             attrs = normalize_attributes(attrs)
@@ -967,6 +988,8 @@ class MainWindow(QMainWindow):
                 message + "\n\nMáscara y recorte:\n"
                 + editor.saved_paths["mask"] + "\n" + editor.saved_paths["crop"]
             )
+            return True
+        return False
 
     def run_local_exam(self):
         # El examen es independiente de la biblioteca: el usuario puede
