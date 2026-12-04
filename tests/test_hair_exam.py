@@ -94,7 +94,7 @@ def test_attributes_are_compared_independently_across_reference_cards(tmp_path: 
     ])
     assert "• Color: Castaño" in result
     assert "• Textura: Ondulado" in result
-    assert "comparado por separado" in result
+    assert "contrastado por separado" in result
 
 
 def test_close_conflicting_references_force_attribute_abstention(tmp_path: Path):
