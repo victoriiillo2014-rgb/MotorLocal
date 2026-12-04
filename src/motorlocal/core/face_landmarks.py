@@ -78,6 +78,8 @@ def _region(landmarks, indices: tuple[int, ...]) -> dict | None:
                    "right_percent": round(max(xs) * 100, 2),
                    "bottom_percent": round(max(ys) * 100, 2)},
         "landmark_count": len(coords),
+        "coordinate_source": "model_estimate",
+        "visibility_status": "not_assessed",
     }
 
 
@@ -182,28 +184,31 @@ def analyze_face_landmarks(image_path: str | Path) -> dict:
         elif key == "contorno_cara" and oval:
             points[key] = oval["center"]
 
-    visible = []
+    estimated = []
     if any(k.startswith("ojo_") for k in regions):
-        visible.append("ojos")
+        estimated.append("ojos")
     if "punta_nariz" in regions:
-        visible.append("nariz")
+        estimated.append("nariz")
     if "labio_superior" in regions or "labio_inferior" in regions:
-        visible.append("boca")
+        estimated.append("boca")
     if oval:
-        visible.append("óvalo facial")
+        estimated.append("óvalo facial")
 
     geometry = _analyze_geometry(regions)
     return {
         "status": "detected" if len(regions) >= 2 else "partial",
-        "message": "Anclas detectadas: " + (", ".join(visible) if visible else "señales parciales") + ".",
+        "message": "Referencias estimadas por el modelo: " + (", ".join(estimated) if estimated else "señales parciales") + ".",
         "image_size": [image.width, image.height],
         "face_count": len(result.face_landmarks),
         "points": points,
         "regions": regions,
         "face_oval": oval,
         "geometry": geometry,
+        "landmark_semantics": "model_estimates_not_visibility_detection",
         "interpretation_limits": [
-            "Las regiones describen puntos faciales observados, no la extensión del cabello ni la parte posterior del cráneo.",
+            "Las coordenadas son estimaciones del modelo; no demuestran que cada rasgo o punto sea directamente visible en la fotografía.",
+            "Este modelo no permite distinguir de forma fiable entre un punto realmente visible y uno inferido pese a una oclusión.",
+            "Las regiones no describen la extensión del cabello ni la parte posterior del cráneo.",
             "Las medidas de orientación son aproximaciones 2D y no deben convertirse en certezas anatómicas.",
             "La ausencia de un punto no significa que el rasgo no exista: puede estar oculto o fuera de plano.",
             "Este modelo no aporta una medida fiable de visibilidad u oclusión por cada rasgo.",
