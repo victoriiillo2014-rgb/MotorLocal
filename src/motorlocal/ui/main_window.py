@@ -157,7 +157,6 @@ class MainWindow(QMainWindow):
         self.status = QLabel("")
         self.status.setWordWrap(False)
         self.status.setStyleSheet("color: #666; font-size: 10px;")
-        lay.addWidget(self.status)
         if BUILD_TIMESTAMP:
             try:
                 built = datetime.fromisoformat(BUILD_TIMESTAMP.replace("Z", "+00:00"))
@@ -176,7 +175,12 @@ class MainWindow(QMainWindow):
         self.build_info.setStyleSheet(
             "QLabel { color: palette(text); font-size: 10px; padding-top: 2px; }"
         )
-        lay.addWidget(self.build_info, 0)
+        footer = QHBoxLayout()
+        footer.setContentsMargins(0, 0, 0, 0)
+        footer.setSpacing(8)
+        footer.addWidget(self.status, 1, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        footer.addWidget(self.build_info, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        lay.addLayout(footer, 0)
         self._preview_original = QPixmap()
 
         self.btn.clicked.connect(self.import_images)
