@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - 'feature/**'
 
 concurrency:
   group: motorlocal-${{ github.event.pull_request.number || github.ref }}
