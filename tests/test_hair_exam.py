@@ -80,7 +80,7 @@ def test_unknown_attributes_are_reported_instead_of_guessed(tmp_path: Path):
     assert "• Longitud: No identificado" in result
 
 
-def test_attributes_are_not_merged_from_different_reference_cards(tmp_path: Path):
+def test_attributes_are_compared_independently_across_reference_cards(tmp_path: Path):
     first = tmp_path / "first.png"
     second = tmp_path / "second.png"
     selected = tmp_path / "selected.png"
@@ -93,8 +93,8 @@ def test_attributes_are_not_merged_from_different_reference_cards(tmp_path: Path
         {"path": str(second), "attributes": {"Textura": "Ondulado"}},
     ])
     assert "• Color: Castaño" in result
-    assert "• Textura: No identificado" in result
-    assert "No se han combinado características de fichas distintas" in result
+    assert "• Textura: Ondulado" in result
+    assert "comparado por separado" in result
 
 
 def test_close_conflicting_references_force_attribute_abstention(tmp_path: Path):
