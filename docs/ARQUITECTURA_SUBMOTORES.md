@@ -44,3 +44,10 @@ La información facial no debe decidir por sí sola si existe una coleta, trenza
 ## Referencias visuales
 
 El modelo preentrenado de MediaPipe aporta su conocimiento aprendido a partir de sus datos de entrenamiento; esta implementación no incorpora una colección adicional de fotografías etiquetadas por nosotros. Si se añaden referencias propias en el futuro, deberán ser variadas, autorizadas y representativas, y servir para validar o entrenar componentes concretos, no para sustituir el modelo por una galería de ejemplos.
+
+
+## Submotor capilar: geometría observable del recorte
+
+La primera ampliación del submotor capilar incorpora descriptores de la máscara alfa del recorte: distribución en cuadrícula, perfiles horizontales y verticales, desplazamiento del centro de masa por franjas, relación de aspecto y extensión de los límites seleccionados. Se usan como señal adicional al comparar forma y estructura.
+
+Estos descriptores no equivalen a reconocer semánticamente una trenza, coleta o moño. Si la máscara ocupa prácticamente todo el recorte, el motor advierte que parece una selección rectangular y no una silueta capilar segmentada. Esta fase tampoco segmenta automáticamente pelo frente a piel, ropa, fondo o accesorios, ni reconstruye cabello oculto. La clasificación de peinados requiere un componente específico entrenado y validado con fotografías variadas y etiquetas fiables.
