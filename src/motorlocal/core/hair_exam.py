@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageOps, ImageFilter
 
 from motorlocal.core.hair_rules import FIELDS, normalize_attributes
+from motorlocal.core.face_landmarks import analyze_face_landmarks
 
 
 class LocalExamError(RuntimeError):
@@ -121,6 +122,7 @@ def exam_from_references(
     references: list[dict],
     top_k: int = 5,
     min_score: float = MIN_MATCH_SCORE,
+    face_image_path: str | Path | None = None,
 ) -> str:
     """Busca por separado la mejor evidencia visual para cada atributo."""
     if not references:
@@ -188,6 +190,17 @@ def exam_from_references(
         "Los campos sin evidencia suficiente o con referencias cercanas contradictorias "
         "se dejan como «No identificado».",
     ])
+    if face_image_path:
+        face = analyze_face_landmarks(face_image_path)
+        lines.extend(["", "REFERENCIAS ANATÓMICAS · FOTOGRAFÍA ORIGINAL"])
+        lines.append(face.get("message", "No hay información anatómica disponible."))
+        if face.get("status") == "detected":
+            for name, point in face.get("points", {}).items():
+                lines.append(
+                    f"  - {name}: x={point['x_percent']}%, y={point['y_percent']}% de la imagen"
+                )
+        else:
+            lines.append("No se utilizarán zonas ocultas como si fueran observaciones.")
     return "\n".join(lines)
 
 
@@ -201,9 +214,12 @@ def exclude_same_source_references(references: list[dict], source_sha256: str | 
         if reference.get("source_sha256") != source_sha256
     ]
 
-def run_local_hair_exam(selected_image: str | Path, references: list[dict]) -> str:
+def run_local_hair_exam(
+    selected_image: str | Path, references: list[dict],
+    face_image_path: str | Path | None = None,
+) -> str:
     try:
-        return exam_from_references(selected_image, references)
+        return exam_from_references(selected_image, references, face_image_path=face_image_path)
     except LocalExamError:
         raise
     except Exception as exc:

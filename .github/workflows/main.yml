@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - 'feature/**'
 
 concurrency:
   group: motorlocal-${{ github.event.pull_request.number || github.ref }}
@@ -49,6 +50,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install --prefer-binary --retries 3 --timeout 60 -r requirements.txt
           pip install --prefer-binary --retries 3 --timeout 60 pyinstaller pytest
+      - name: Descargar modelo facial preentrenado para incluirlo en la aplicación
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "src/motorlocal/assets/models" | Out-Null
+          $model = "src/motorlocal/assets/models/face_landmarker.task"
+          Invoke-WebRequest "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task" -OutFile $model
+          if ((Get-Item $model).Length -lt 1000000) { throw "El modelo facial descargado parece incompleto." }
       - name: Generar número de versión y fecha de compilación
         shell: pwsh
         run: |
@@ -65,7 +73,7 @@ jobs:
         run: python -m pytest -q
       - name: Crear aplicación Windows
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --icon=src/motorlocal/assets/motorlocal.ico --paths src --collect-all motorlocal --collect-all numpy --add-data "src/motorlocal/assets;motorlocal/assets" --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name MotorLocal --icon=src/motorlocal/assets/motorlocal.ico --paths src --collect-all motorlocal --collect-all numpy --collect-all mediapipe --add-data "src/motorlocal/assets;motorlocal/assets" --add-data "src/motorlocal/assets/models/face_landmarker.task;motorlocal/assets/models" --add-data "src/motorlocal/modules/pelo/catalogs;motorlocal/modules/pelo/catalogs" main.py
       - name: Verificar catálogos incluidos en el ejecutable
         shell: pwsh
         run: |
