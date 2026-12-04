@@ -1219,7 +1219,8 @@ class MainWindow(QMainWindow):
         self.exam_button.setEnabled(False)
         self.status.setText("Examen local: revisando la fotografía…")
         self.exam_worker = ExamWorker(
-            str(analysis_path), references, self, display_path=image_path
+            str(analysis_path), references, self, display_path=image_path,
+            face_image_path=image_path,
         )
         self.exam_worker.exam_id = exam_id
         self.exam_worker.crop_path = str(analysis_path)
