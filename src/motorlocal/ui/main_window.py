@@ -171,9 +171,25 @@ class MainWindow(QMainWindow):
         self.delete_image_button.setEnabled(False)
         self.delete_image_button.setMaximumWidth(240)
         lay.addWidget(self.delete_image_button, 0, Qt.AlignmentFlag.AlignLeft)
+        # Pie único y visible: recuento a la izquierda y versión/build a la derecha.
+        # El fondo y el borde superior lo separan visualmente del contenido.
+        footer = QFrame()
+        footer.setObjectName("buildFooter")
+        footer.setFrameShape(QFrame.Shape.NoFrame)
+        footer_layout = QHBoxLayout(footer)
+        footer_layout.setContentsMargins(9, 4, 9, 4)
+        footer_layout.setSpacing(12)
+
         self.status = QLabel("")
+        self.status.setObjectName("libraryStatus")
         self.status.setWordWrap(False)
-        self.status.setStyleSheet("color: #666; font-size: 10px;")
+        self.status.setMinimumHeight(22)
+        self.status.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.status.setStyleSheet(
+            "QLabel { color: palette(text); font-size: 10px; }"
+        )
         if BUILD_TIMESTAMP:
             try:
                 built = datetime.fromisoformat(BUILD_TIMESTAMP.replace("Z", "+00:00"))
@@ -185,6 +201,7 @@ class MainWindow(QMainWindow):
         self.build_info = QLabel(
             f"Versión {VERSION} · {build_date} · Compilación {BUILD_COMMIT[:7]}"
         )
+        self.build_info.setObjectName("buildInfo")
         self.build_info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.build_info.setMinimumHeight(22)
         self.build_info.setWordWrap(False)
@@ -192,12 +209,15 @@ class MainWindow(QMainWindow):
             QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed
         )
         self.build_info.setStyleSheet(
-            "QLabel { color: palette(text); font-size: 10px; padding: 2px 0; }"
+            "QLabel { color: palette(text); font-size: 10px; font-weight: 600; }"
         )
-        # Fila propia al pie: evita que el recuento de fotografías le quite
-        # espacio y termine ocultando la versión en ventanas estrechas.
-        lay.addWidget(self.status, 0, Qt.AlignmentFlag.AlignLeft)
-        lay.addWidget(self.build_info, 0, Qt.AlignmentFlag.AlignRight)
+        footer_layout.addWidget(self.status, 1)
+        footer_layout.addWidget(self.build_info, 0, Qt.AlignmentFlag.AlignRight)
+        footer.setStyleSheet(
+            "QFrame#buildFooter { background-color: palette(alternate-base); "
+            "border-top: 1px solid palette(mid); }"
+        )
+        lay.addWidget(footer, 0)
         self._preview_original = QPixmap()
 
         self.btn.clicked.connect(self.import_images)
