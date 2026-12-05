@@ -135,8 +135,8 @@ def test_extract_verified_package_rejects_unlisted_file(tmp_path):
         extract_verified_package(archive_path, tmp_path / "stage", files)
 
 
-def test_manifest_url_uses_distribution_branch():
-    assert MANIFEST_URL == f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
+def test_manifest_url_uses_latest_github_release():
+    assert MANIFEST_URL == f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 
 
 def test_motor_update_excludes_the_entire_updater_folder():
