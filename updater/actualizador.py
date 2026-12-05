@@ -715,3 +715,5 @@ if __name__ == "__main__":
     root = tk.Tk()
     Updater(root, resume_root=resume_root, resume_updater=resume_updater)
     root.mainloop()
+
+# Asegura recompilar el actualizador portable con el endpoint de manifiesto de GitHub Release.
