@@ -159,7 +159,7 @@ jobs:
             commit = "${{ github.sha }}"
             version = "${{ github.sha }}"
             package = @{
-              url = "https://raw.githubusercontent.com/victoriiillo2014-rgb/MotorLocal/distribution/MotorLocal-Windows.zip"
+              url = "https://github.com/victoriiillo2014-rgb/MotorLocal/releases/download/latest/MotorLocal-Windows.zip"
               sha256 = $zipHash
               size = [int64]$zip.Length
             }
@@ -204,15 +204,6 @@ jobs:
           New-Item -ItemType Directory -Force "dist\distribution" | Out-Null
           Copy-Item "dist\manifest.json" "dist\distribution\manifest.json" -Force
           Copy-Item "dist\MotorLocal-Windows.zip" "dist\distribution\MotorLocal-Windows.zip" -Force
-      - name: Publicar distribución ZIP y manifiesto
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: distribution
-          publish_dir: dist/distribution
-          keep_files: false
-          force_orphan: true
       - name: Publicar como artefacto de Actions
         uses: actions/upload-artifact@v6
         with:
