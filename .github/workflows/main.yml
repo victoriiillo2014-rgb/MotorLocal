@@ -203,7 +203,6 @@ jobs:
           '@ | python -
           New-Item -ItemType Directory -Force "dist\distribution" | Out-Null
           Copy-Item "dist\manifest.json" "dist\distribution\manifest.json" -Force
-          Copy-Item "dist\MotorLocal-Windows.zip" "dist\distribution\MotorLocal-Windows.zip" -Force
       - name: Publicar como artefacto de Actions
         uses: actions/upload-artifact@v6
         with:
@@ -241,3 +240,12 @@ jobs:
           name: MotorLocal - Última versión
           overwrite_files: true
           files: dist/MotorLocal-Actualizador-portable.zip
+
+      - name: Publicar manifiesto compatible para actualizadores instalados
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: distribution
+          publish_dir: dist/distribution
+          keep_files: true
