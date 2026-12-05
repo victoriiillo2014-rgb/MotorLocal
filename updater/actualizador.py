@@ -8,7 +8,7 @@ import psutil
 
 REPO = "victoriiillo2014-rgb/MotorLocal"
 # El manifiesto y el ZIP se obtienen de la misma publicación distribution.
-MANIFEST_URL = f"https://raw.githubusercontent.com/{REPO}/distribution/manifest.json"
+MANIFEST_URL = f"https://github.com/{REPO}/releases/download/latest/manifest.json"
 APP_NAME = "MotorLocal.exe"
 UPDATER_DIR = "Actualizador"
 UPDATER_PREFIX = "Actualizador/"
